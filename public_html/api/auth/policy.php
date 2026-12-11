@@ -67,7 +67,7 @@ function authorizeApiEndpoint(array $user): void {
         return;
     }
 
-    if ($role === 'admin_content') {
+    if (in_array($role, ['admin_content', 'content_admin'], true)) {
         $allowed = [
             'auth/admin_verify.php',
             'auth/admin_password.php',
@@ -83,6 +83,8 @@ function authorizeApiEndpoint(array $user): void {
             'doctor-cv/save.php',
             'doctor-cv/upload-pdf.php',
             'doctor-cv/delete-pdf.php',
+            'content/about-admin.php',
+            'content/clinic-page-admin.php',
         ];
         if (!in_array($endpoint, $allowed, true)) {
             errorResponse('Access denied. Content Admin is limited to approved public website content.', 403);

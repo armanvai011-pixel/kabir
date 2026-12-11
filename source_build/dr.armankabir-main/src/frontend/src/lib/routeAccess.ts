@@ -13,6 +13,7 @@ export function isPublicWebsiteRoute(pathname: string): boolean {
 		pathname === "/Appointments" ||
 		pathname === "/classroom" ||
 		pathname === "/MedicalCalculators" ||
+		pathname === "/clinic" ||
 		pathname.startsWith("/doctors/")
 	);
 }

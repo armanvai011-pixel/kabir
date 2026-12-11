@@ -24,6 +24,9 @@ import type {
 
 export const EMPTY_SITE_CONFIG: SiteConfig = {
   heroSection: {
+    language: "en",
+    introBadgeEn: "",
+    introBadgeBn: "",
     taglineEn: "",
     taglineBn: "",
     subheadingEn: "",
@@ -32,6 +35,14 @@ export const EMPTY_SITE_CONFIG: SiteConfig = {
     heroTaglineBn: "",
     heroDescriptionEn: "",
     heroDescriptionBn: "",
+    patientCareTextEn: "",
+    patientCareTextBn: "",
+    service1LabelEn: "",
+    service1LabelBn: "",
+    service2LabelEn: "",
+    service2LabelBn: "",
+    service3LabelEn: "",
+    service3LabelBn: "",
     cta1Label: "",
     cta1LabelBn: "",
     cta2Label: "",

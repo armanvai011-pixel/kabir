@@ -85,6 +85,7 @@ const InvestigationPaymentPage = lazy(
   () => import("./pages/InvestigationPaymentPage"),
 );
 const LandingPage = lazy(() => import("./pages/LandingPage"));
+const ClinicPage = lazy(() => import("./pages/ClinicPage"));
 const DoctorProfilePage = lazy(() => import("./pages/DoctorProfilePage"));
 const PublicClassroomPage = lazy(() => import("./pages/PublicClassroomPage"));
 const ClassroomManagementPage = lazy(() => import("./pages/admin/ClassroomManagementPage"));
@@ -467,6 +468,11 @@ const doctorProfileRoute = createRoute({
   path: "/doctors/$slug",
   component: DoctorProfilePage,
 });
+const clinicPageRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/clinic",
+	component: ClinicPage,
+});
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -509,6 +515,7 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   adminManagementRoute,
   doctorProfileRoute,
+  clinicPageRoute,
 ]);
 const router = createRouter({ routeTree });
 

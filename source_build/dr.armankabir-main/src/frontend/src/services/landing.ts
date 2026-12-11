@@ -65,6 +65,9 @@ export interface FAQsSection {
 }
 
 export interface HeroSection {
+  language?: "en" | "bn";
+  introBadgeEn?: string;
+  introBadgeBn?: string;
   taglineEn: string;
   taglineBn: string;
   subheadingEn: string;
@@ -73,6 +76,14 @@ export interface HeroSection {
   heroTaglineBn?: string;
   heroDescriptionEn?: string;
   heroDescriptionBn?: string;
+  patientCareTextEn?: string;
+  patientCareTextBn?: string;
+  service1LabelEn?: string;
+  service1LabelBn?: string;
+  service2LabelEn?: string;
+  service2LabelBn?: string;
+  service3LabelEn?: string;
+  service3LabelBn?: string;
   cta1Label: string;
   cta1LabelBn: string;
   cta2Label: string;

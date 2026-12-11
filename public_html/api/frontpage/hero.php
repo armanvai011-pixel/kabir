@@ -40,49 +40,18 @@ $hero = $input['hero'] ?? $input;
 if (!is_array($hero)) errorResponse('A valid Hero configuration is required.', 422);
 
 $allowed = [
-    'taglineEn','taglineBn','subheadingEn','subheadingBn','heroTaglineEn','heroTaglineBn',
-    'heroDescriptionEn','heroDescriptionBn','cta1Label','cta1LabelBn','cta2Label','cta2LabelBn',
-    'backgroundType','primaryColor','secondaryColor','gradientDirection','backgroundImage',
-    'imagePosition','imageSize','overlayOpacity','fallbackColor','headlineFontSize',
-    'headlineAlignment','headlineColor','trustBadgesVisible','published',
-    'cta1Destination','cta2Destination',
+    'language','introBadgeEn','introBadgeBn','taglineEn','taglineBn','subheadingEn','subheadingBn',
+    'heroTaglineEn','heroTaglineBn','heroDescriptionEn','heroDescriptionBn','cta1Label','cta1LabelBn',
+    'cta2Label','cta2LabelBn','patientCareTextEn','patientCareTextBn','service1LabelEn',
+    'service1LabelBn','service2LabelEn','service2LabelBn','service3LabelEn','service3LabelBn',
+    'published',
 ];
 $draft = [];
 foreach ($allowed as $key) {
     if (array_key_exists($key, $hero)) $draft[$key] = $hero[$key];
 }
-if (isset($draft['overlayOpacity'])) {
-    $draft['overlayOpacity'] = max(0, min(100, (int) $draft['overlayOpacity']));
-}
-if (isset($draft['backgroundType']) && !in_array($draft['backgroundType'], ['gradient','image','image_gradient'], true)) {
-    errorResponse('Invalid Hero background type.', 422);
-}
-if (isset($draft['gradientDirection']) && !in_array($draft['gradientDirection'], ['horizontal','vertical','diagonal'], true)) {
-    errorResponse('Invalid gradient direction.', 422);
-}
-if (isset($draft['imagePosition']) && !in_array($draft['imagePosition'], ['center','top','bottom'], true)) {
-    errorResponse('Invalid Hero image position.', 422);
-}
-if (isset($draft['imageSize']) && !in_array($draft['imageSize'], ['cover','contain'], true)) {
-    errorResponse('Invalid Hero image size.', 422);
-}
-if (isset($draft['headlineFontSize']) && !in_array($draft['headlineFontSize'], ['small','medium','large'], true)) {
-    errorResponse('Invalid Hero headline font size.', 422);
-}
-if (isset($draft['headlineAlignment']) && !in_array($draft['headlineAlignment'], ['left','center','right'], true)) {
-    errorResponse('Invalid Hero headline alignment.', 422);
-}
-foreach (['cta1Destination','cta2Destination'] as $destinationKey) {
-    if (!isset($draft[$destinationKey])) continue;
-    $destination = trim((string) $draft[$destinationKey]);
-    if ($destination !== ''
-        && !str_starts_with($destination, '#')
-        && !str_starts_with($destination, '/')
-        && !preg_match('#^https?://#i', $destination)
-    ) {
-        errorResponse('Invalid Hero CTA destination.', 422);
-    }
-    $draft[$destinationKey] = $destination;
+if (isset($draft['language']) && !in_array($draft['language'], ['en','bn'], true)) {
+    errorResponse('Invalid Hero language.', 422);
 }
 
 try {

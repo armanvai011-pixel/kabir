@@ -11,7 +11,6 @@ import AdminFrontPagePanel from "@/components/AdminFrontPagePanel";
 import AdminVideoLibrary from "@/components/AdminVideoLibrary";
 import EmergencyConsultationModal from "@/components/EmergencyConsultationModal";
 import FloatingMedicalCalculator from "@/components/FloatingMedicalCalculator";
-import GallerySection from "@/components/GallerySection";
 import HomepageAnnouncement from "@/components/HomepageAnnouncement";
 import HomepageFooter from "@/components/HomepageFooter";
 import MedicalVideoLibrary from "@/components/MedicalVideoLibrary";
@@ -55,6 +54,10 @@ import { get } from "@/lib/apiClient";
 import { storage } from "@/lib/storageAdapter";
 import { appointmentService } from "@/services/appointments";
 import { doctorProfileService, type DoctorProfile } from "@/services/doctorProfiles";
+import {
+  publicContentService,
+  type AboutContent,
+} from "@/services/publicContent";
 import {
   AlertTriangle,
   Award,
@@ -3065,6 +3068,7 @@ export default function LandingPage({
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [publishedDoctors, setPublishedDoctors] = useState<DoctorProfile[]>([]);
   const [publishedDoctorsError, setPublishedDoctorsError] = useState("");
+  const [publishedAbout, setPublishedAbout] = useState<AboutContent | null>(null);
   const [editProfileKey, setEditProfileKey] = useState<DoctorKey | null>(null);
   type ChamberForm = {
     id: string;
@@ -3077,6 +3081,22 @@ export default function LandingPage({
     lat: string;
     lng: string;
   };
+  const about = publishedAbout ?? siteConfig.aboutSection;
+
+  useEffect(() => {
+    let active = true;
+    void publicContentService
+      .loadAbout()
+      .then((result) => {
+        if (active) setPublishedAbout(result.about);
+      })
+      .catch(() => {
+        if (active) setPublishedAbout(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [editChamberKey, setEditChamberKey] = useState<DoctorKey | null>(null);
   const [editChamberIdx, setEditChamberIdx] = useState<number>(-1);
   const [chamberEditForm, setChamberEditForm] = useState<ChamberForm>({
@@ -3224,8 +3244,9 @@ export default function LandingPage({
     }));
   }, [publishedDoctors]);
 
-  const navLinks = [
+  const navLinks: Array<{ label: string; id?: string; href?: string }> = [
     { label: "Home", id: "top" },
+    { label: "Our Clinic", href: "/clinic" },
     { label: "Classroom", id: "classroom" },
     { label: "Chamber", id: "chamber" },
     { label: "Appointments", id: "appointments" },
@@ -3258,60 +3279,60 @@ export default function LandingPage({
   const allDocs = { arman: armanDoc, samia: samiaDoc };
 
   const heroTrustBadges = [
-    ...(siteConfig.aboutSection.doctorCount > 0
+    ...(about.doctorCount > 0
 			? [
 					{
 						icon: "🏥",
-						label: `${siteConfig.aboutSection.doctorCount} Expert Doctors`,
-						labelBn: `${siteConfig.aboutSection.doctorCount} জন বিশেষজ্ঞ চিকিৎসক`,
+						label: `${about.doctorCount} Expert Doctors`,
+						labelBn: `${about.doctorCount} জন বিশেষজ্ঞ চিকিৎসক`,
 					},
 				]
       : []),
-    ...(siteConfig.aboutSection.patientCount.trim()
+    ...(about.patientCount.trim()
 			? [
 					{
 						icon: "👥",
-						label: `${siteConfig.aboutSection.patientCount} Patients Treated`,
-						labelBn: `${siteConfig.aboutSection.patientCount} জন রোগীকে সেবা`,
+						label: `${about.patientCount} Patients Treated`,
+						labelBn: `${about.patientCount} জন রোগীকে সেবা`,
 					},
 				]
       : []),
-    ...(siteConfig.aboutSection.yearsExperience > 0
+    ...(about.yearsExperience > 0
 			? [
 					{
 						icon: "⭐",
-						label: `${siteConfig.aboutSection.yearsExperience}+ Years Experience`,
-						labelBn: `${siteConfig.aboutSection.yearsExperience}+ বছরের অভিজ্ঞতা`,
+						label: `${about.yearsExperience}+ Years Experience`,
+						labelBn: `${about.yearsExperience}+ বছরের অভিজ্ঞতা`,
 					},
 				]
       : []),
     { icon: "📱", label: "English & Bangla", labelBn: "ইংরেজি ও বাংলা" },
   ];
   const aboutStats = [
-    ...(siteConfig.aboutSection.patientCount.trim()
+    ...(about.patientCount.trim()
 			? [
 					{
-						value: siteConfig.aboutSection.patientCount,
+						value: about.patientCount,
 						label: "Patients Treated",
 						labelBn: "রোগীকে সেবা",
 						icon: "👥",
 					},
 				]
       : []),
-    ...(siteConfig.aboutSection.yearsExperience > 0
+    ...(about.yearsExperience > 0
 			? [
 					{
-						value: `${siteConfig.aboutSection.yearsExperience}+`,
+						value: `${about.yearsExperience}+`,
 						label: "Years Experience",
 						labelBn: "বছরের অভিজ্ঞতা",
 						icon: "⭐",
 					},
 				]
       : []),
-    ...(siteConfig.aboutSection.doctorCount > 0
+    ...(about.doctorCount > 0
 			? [
 					{
-						value: `${siteConfig.aboutSection.doctorCount}`,
+						value: `${about.doctorCount}`,
 						label: "Expert Consultants",
 						labelBn: "বিশেষজ্ঞ চিকিৎসক",
 						icon: "🩺",
@@ -3385,8 +3406,12 @@ export default function LandingPage({
 						{navLinks.map((link) => (
                 <button
                   type="button"
-                  key={link.id}
-                  onClick={() => scrollTo(link.id)}
+                  key={link.id ?? link.href}
+                  onClick={() =>
+                    link.href
+                      ? (window.location.href = link.href)
+                      : link.id && scrollTo(link.id)
+                  }
                   className="rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   data-ocid={`nav.${link.label.toLowerCase()}.link`}
                 >
@@ -3488,8 +3513,12 @@ export default function LandingPage({
 							{navLinks.map((link) => (
                   <button
                     type="button"
-                    key={link.id}
-                    onClick={() => scrollTo(link.id)}
+                    key={link.id ?? link.href}
+                    onClick={() =>
+                      link.href
+                        ? (window.location.href = link.href)
+                        : link.id && scrollTo(link.id)
+                    }
                     className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-accent"
                   >
                     {link.label}
@@ -3562,12 +3591,7 @@ export default function LandingPage({
       <HeroPresentation
         hero={siteConfig.heroSection}
         onEmergency={() => setEmergencyOpen(true)}
-        trustBadges={heroTrustBadges.map((badge) => ({
-          label: badge.label,
-          labelBn: badge.labelBn,
-          icon: badge.icon,
-        }))}
-        language={language}
+        language={siteConfig.heroSection.language ?? language}
       />
       <section
         className="relative overflow-hidden"
@@ -3721,6 +3745,140 @@ export default function LandingPage({
             ))}
 						</motion.div>
 					)}
+        </div>
+      </section>
+
+      {/* ── Trust Signals / About ──────────────────────────────── */}
+      {about.visible && (
+        <section
+          className="relative border-y border-blue-100 bg-blue-50 px-4 py-14 sm:px-6"
+          data-ocid="landing.trust_signals.section"
+        >
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                document
+                  .querySelector<HTMLButtonElement>(
+                    '[data-ocid="admin_panel.open_modal_button"]',
+                  )
+                  ?.click();
+              }}
+              className="absolute right-3 top-3 flex items-center gap-1.5 rounded-lg bg-amber-500/90 px-3 py-1.5 text-xs font-semibold text-white shadow transition-all hover:bg-amber-500"
+              data-ocid="trust_signals.edit_button"
+            >
+              <Pencil className="h-3.5 w-3.5" /> Edit
+            </button>
+          )}
+          <div className="mx-auto max-w-6xl">
+            {aboutStats.length > 0 && (
+              <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {aboutStats.map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="rounded-2xl border border-blue-100 bg-white p-5 text-center shadow-sm"
+                  >
+                    <div className="mb-1 text-3xl">{stat.icon}</div>
+                    <div className="text-2xl font-bold text-blue-700">
+                      {stat.value}
+                    </div>
+                    <div className="mt-0.5 text-sm text-muted-foreground">
+                      {stat.label}
+                    </div>
+                    <div
+                      className="text-sm text-muted-foreground"
+                      lang="bn"
+                    >
+                      {stat.labelBn}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {about.descriptionEn && (
+              <p className="mx-auto mb-1 max-w-2xl text-center text-sm text-muted-foreground">
+                {about.descriptionEn}
+              </p>
+            )}
+            {about.descriptionBn && (
+              <p
+                className="mx-auto mb-4 max-w-2xl text-center text-sm text-muted-foreground"
+                lang="bn"
+                style={{ fontFamily: "'Noto Sans Bengali', Arial, sans-serif" }}
+              >
+                {about.descriptionBn}
+              </p>
+            )}
+            <div className="mb-4 flex flex-wrap justify-center gap-2">
+              {about.affiliations.map((affil) => (
+                <span
+                  key={affil}
+                  className="rounded-full border border-blue-200 bg-white px-3 py-1.5 text-xs font-medium text-blue-700 shadow-sm"
+                >
+                  🏥 {affil}
+                </span>
+              ))}
+              {(about.affiliationsBn ?? []).map((affil) => (
+                <span
+                  key={affil}
+                  className="rounded-full border border-blue-200 bg-white px-3 py-1.5 text-xs font-medium text-blue-700 shadow-sm"
+                  lang="bn"
+                >
+                  🏥 {affil}
+                </span>
+              ))}
+            </div>
+            {about.specialties.length > 0 && (
+              <div className="flex flex-wrap justify-center gap-2">
+                {about.specialties.map((spec) => (
+                  <span
+                    key={spec}
+                    className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary"
+                  >
+                    {spec}
+                  </span>
+                ))}
+                {(about.specialtiesBn ?? []).map(
+                  (specialty) => (
+                    <span
+                      key={specialty}
+                      className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary"
+                      lang="bn"
+                    >
+                      {specialty}
+                    </span>
+                  ),
+                )}
+              </div>
+            )}
+            <div className="mt-6 text-center">
+              <Button asChild variant="outline" className="rounded-full">
+                <a href="/clinic">About our clinic</a>
+              </Button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section
+        className="border-b border-teal-100 bg-white px-4 py-12 sm:px-6"
+        data-ocid="landing.inside_clinic.section"
+      >
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 rounded-3xl bg-gradient-to-r from-sky-50 to-teal-50 p-6 shadow-sm sm:p-8 md:flex-row md:items-center">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-teal-700">
+              Inside Our Clinic
+            </p>
+            <h2 className="mt-2 font-display text-2xl font-bold text-slate-900 sm:text-3xl">
+              Learn more about our clinic and patient care
+            </h2>
+          </div>
+          <Button asChild size="lg" className="gap-2 rounded-full">
+            <a href="/clinic">
+              Explore the clinic
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            </a>
+          </Button>
         </div>
       </section>
 
@@ -3927,113 +4085,6 @@ export default function LandingPage({
           )}
         </div>
       </section>
-
-      {/* ── Gallery ──────────────────────────────────────────── */}
-      <GallerySection isAdmin={isAdmin} />
-
-      {/* ── Trust Signals / About ──────────────────────────────── */}
-      {siteConfig.aboutSection.visible && (
-        <section
-          className="py-14 px-4 sm:px-6 bg-blue-50 border-y border-blue-100 relative"
-          data-ocid="landing.trust_signals.section"
-        >
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => {
-                document
-                  .querySelector<HTMLButtonElement>(
-                    '[data-ocid="admin_panel.open_modal_button"]',
-                  )
-                  ?.click();
-              }}
-              className="absolute top-3 right-3 bg-amber-500/90 hover:bg-amber-500 text-white rounded-lg px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 shadow transition-all"
-              data-ocid="trust_signals.edit_button"
-            >
-              <Pencil className="w-3.5 h-3.5" /> Edit
-            </button>
-          )}
-          <div className="max-w-6xl mx-auto">
-						{aboutStats.length > 0 && (
-							<div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-              {aboutStats.map((stat) => (
-                <div
-                  key={stat.label}
-                  className="bg-white rounded-2xl p-5 text-center shadow-sm border border-blue-100"
-                >
-                  <div className="text-3xl mb-1">{stat.icon}</div>
-                  <div className="text-2xl font-bold text-blue-700">
-                    {stat.value}
-                  </div>
-                  <div className="text-sm text-muted-foreground mt-0.5">
-                    {stat.label}
-                  </div>
-										<div className="text-sm text-muted-foreground" lang="bn">
-											{stat.labelBn}
-										</div>
-                </div>
-              ))}
-							</div>
-						)}
-						{siteConfig.aboutSection.descriptionEn && (
-							<p className="text-center text-sm text-muted-foreground mb-1 max-w-2xl mx-auto">
-								{siteConfig.aboutSection.descriptionEn}
-							</p>
-						)}
-						{siteConfig.aboutSection.descriptionBn && (
-							<p
-								className="text-center text-sm text-muted-foreground mb-4 max-w-2xl mx-auto"
-								lang="bn"
-								style={{ fontFamily: "'Noto Sans Bengali', Arial, sans-serif" }}
-							>
-								{siteConfig.aboutSection.descriptionBn}
-							</p>
-						)}
-            <div className="flex flex-wrap gap-2 justify-center mb-4">
-              {siteConfig.aboutSection.affiliations.map((affil) => (
-                <span
-                  key={affil}
-                  className="px-3 py-1.5 bg-white border border-blue-200 rounded-full text-xs font-medium text-blue-700 shadow-sm"
-                >
-                  🏥 {affil}
-                </span>
-              ))}
-              {(siteConfig.aboutSection.affiliationsBn ?? []).map((affil) => (
-								<span
-									key={affil}
-									className="px-3 py-1.5 bg-white border border-blue-200 rounded-full text-xs font-medium text-blue-700 shadow-sm"
-									lang="bn"
-								>
-									🏥 {affil}
-								</span>
-              ))}
-            </div>
-            {siteConfig.aboutSection.specialties.length > 0 && (
-              <div className="flex flex-wrap gap-2 justify-center">
-                {siteConfig.aboutSection.specialties.map((spec) => (
-                  <span
-                    key={spec}
-                    className="px-3 py-1.5 bg-primary/10 border border-primary/20 rounded-full text-xs font-medium text-primary"
-                  >
-                    {spec}
-                  </span>
-                ))}
-								{(siteConfig.aboutSection.specialtiesBn ?? []).map(
-									(specialty) => (
-										<span
-											key={specialty}
-											className="px-3 py-1.5 bg-primary/10 border border-primary/20 rounded-full text-xs font-medium text-primary"
-											lang="bn"
-										>
-											{specialty}
-										</span>
-									),
-								)}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
 
       <MedicalVideoLibrary onLoginClick={onLoginClick} />
       {/* ── Classroom ──────────────────────────────────────────────── */}

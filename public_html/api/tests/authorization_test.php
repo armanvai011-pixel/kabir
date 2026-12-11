@@ -125,6 +125,14 @@ $_SERVER['SCRIPT_NAME'] = '/api/frontpage/save.php';
 authorizeApiEndpoint($contentAdmin);
 check(currentApiEndpoint() === 'frontpage/save.php', 'Endpoint path is resolved for policy checks.');
 
+$_SERVER['SCRIPT_NAME'] = '/api/content/about-admin.php';
+authorizeApiEndpoint($contentAdmin);
+check(currentApiEndpoint() === 'content/about-admin.php', 'Content Admin can access About management.');
+
+$_SERVER['SCRIPT_NAME'] = '/api/content/clinic-page-admin.php';
+authorizeApiEndpoint($contentAdmin);
+check(currentApiEndpoint() === 'content/clinic-page-admin.php', 'Content Admin can access clinic page management.');
+
 $contentDeniedResponse = runScenario($tree, 'content-admin-denied-child');
 check(str_contains($contentDeniedResponse, 'HTTP_STATUS=403'), 'Content Admin receives HTTP 403 for staff APIs.');
 

@@ -1,5 +1,7 @@
 import AdminFrontPagePanel from "@/components/AdminFrontPagePanel";
 import AdminVideoLibrary from "@/components/AdminVideoLibrary";
+import AboutContentAdmin from "@/components/AboutContentAdmin";
+import ClinicPageAdmin from "@/components/ClinicPageAdmin";
 import GallerySection from "@/components/GallerySection";
 import TestimonialsSection from "@/components/TestimonialsSection";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -78,6 +80,14 @@ export default function ContentAdminDashboard() {
 					saveStatus={saveStatus}
 					allowPasswordChange={false}
 				/>
+			</section>
+
+			<section id="about-content" aria-label="Homepage About content">
+				<AboutContentAdmin />
+			</section>
+
+			<section id="clinic-page" aria-label="Clinic page content">
+				<ClinicPageAdmin />
 			</section>
 
 			<section aria-label="Educational videos">

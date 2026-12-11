@@ -95,6 +95,7 @@ function translateTextNode(node: Text, language: Language) {
   const parent = node.parentElement;
   if (
     !parent ||
+    parent.closest("[data-no-translate='true']") ||
     parent.closest(
       "script, style, textarea, input, pre, code, [contenteditable='true']",
     )
@@ -111,6 +112,7 @@ function translateTextNode(node: Text, language: Language) {
 }
 
 function translateElementAttributes(element: Element, language: Language) {
+  if (element.closest("[data-no-translate='true']")) return;
   for (const name of attributeNames) {
     if (!element.hasAttribute(name)) continue;
     const current = element.getAttribute(name) ?? "";
