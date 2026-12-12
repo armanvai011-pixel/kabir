@@ -77,11 +77,6 @@ try {
         errorResponse('Invalid email or password', 401);
     }
 
-    if (!$student['is_active']) {
-        logAudit($student['id'], null, 'failed_login', 'user', $student['id'], null, ['reason' => 'account_deactivated']);
-        errorResponse('Account is deactivated. Contact administrator.', 403);
-    }
-
     $studentStatus = $student['student_status'] ?? 'pending';
     if ($studentStatus === 'pending') {
         logAudit($student['id'], null, 'failed_login', 'user', $student['id'], null, ['reason' => 'pending_approval']);
@@ -94,6 +89,10 @@ try {
     if ($studentStatus === 'suspended') {
         logAudit($student['id'], null, 'failed_login', 'user', $student['id'], null, ['reason' => 'account_suspended']);
         errorResponse('Your account has been suspended. Please contact the administrator.', 403);
+    }
+    if ($studentStatus === 'approved' && !$student['is_active']) {
+        logAudit($student['id'], null, 'failed_login', 'user', $student['id'], null, ['reason' => 'account_deactivated']);
+        errorResponse('Account is deactivated. Contact administrator.', 403);
     }
     
     // Regenerate PHP session ID to prevent session fixation

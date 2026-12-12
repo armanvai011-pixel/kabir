@@ -86,6 +86,9 @@ function provisionInitialSuperAdmin(PDO $db, string $configuredUsername, string 
             if (!$existing || (int) $existing['id'] !== $lockedAccountId) {
                 throw new RuntimeException('The stored Super Admin installation marker does not match an account with the super_admin role.');
             }
+            if ($existing['username'] !== $username) {
+                throw new RuntimeException('The installed Super Admin username does not match SUPER_ADMIN_USERNAME; refusing to create or alter another account.');
+            }
             if (!(bool) $existing['is_active'] || $existing['approval_status'] !== 'approved') {
                 throw new RuntimeException('The installed Super Admin account is not approved and active; restore it through an authorized recovery process.');
             }

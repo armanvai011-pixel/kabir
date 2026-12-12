@@ -92,6 +92,7 @@ const ClassroomManagementPage = lazy(() => import("./pages/admin/ClassroomManage
 const CvManagementPage = lazy(() => import("./pages/admin/CvManagementPage"));
 const AdminManagementPage = lazy(() => import("./pages/admin/AdminManagementPage"));
 const NavigationManagementPage = lazy(() => import("./pages/admin/NavigationManagementPage"));
+const PublicNavigationManagementPage = lazy(() => import("./pages/admin/PublicNavigationManagementPage"));
 const DoctorProfileManagementPage = lazy(() => import("./pages/admin/DoctorProfileManagementPage"));
 const MedicalCalculatorsPage = lazy(() => import("./pages/MedicalCalculators"));
 const ContentAdminDashboardPage = lazy(
@@ -151,6 +152,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/Admin/Audit": "Audit Logs",
   "/Admin/Settings": "System Settings",
   "/Admin/Navigation": "Navigation Management",
+  "/Admin/PublicNavigation": "Public Navigation Management",
 };
 
 function RootLayoutComponent() {
@@ -344,6 +346,15 @@ const adminNavigationRoute = createRoute({
     </AdminSectionPage>
   ),
 });
+const publicNavigationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/Admin/PublicNavigation",
+  component: () => (
+    <AdminSectionPage section="publicNavigation">
+      <PublicNavigationManagementPage />
+    </AdminSectionPage>
+  ),
+});
 const dashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/Dashboard",
@@ -496,6 +507,7 @@ const routeTree = rootRoute.addChildren([
   adminAuditRoute,
   adminSettingsRoute,
   adminNavigationRoute,
+  publicNavigationRoute,
   appointmentsRoute,
   internalAppointmentsRoute,
   auditLogRoute,
@@ -2143,20 +2155,13 @@ function AppRoot() {
     if (
       loginPortal !== "doctor" &&
       loginPortal !== "staff" &&
-      loginPortal !== "patient"
+      loginPortal !== "patient" &&
+      loginPortal !== "student" &&
+      loginPortal !== "admin"
     ) {
       return;
     }
-
-    setAuthTab(loginPortal);
-    setShowAuthModal(true);
-    params.delete("login");
-    const query = params.toString();
-    window.history.replaceState(
-      window.history.state,
-      "",
-      `${window.location.pathname}${query ? `?${query}` : ""}`,
-    );
+    window.location.replace(`/login?portal=${loginPortal}`);
   }, []);
 
   // ── Data refresh setup ────────────────────────────────────────────────────────

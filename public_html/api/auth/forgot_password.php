@@ -35,17 +35,23 @@ try {
     $userQuery = $db->prepare(
         "SELECT id, email, full_name, role
          FROM users
-         WHERE email = :email AND role <> 'student'
+         WHERE email = :email
          FOR UPDATE"
     );
     $userQuery->execute([':email' => $email]);
     $accounts = [];
     foreach ($userQuery->fetchAll() as $user) {
+        $portal = 'staff';
+        if (in_array($user['role'], doctorRoles(), true)) {
+            $portal = 'doctor';
+        } elseif ($user['role'] === 'student') {
+            $portal = 'student';
+        }
         $accounts[] = [
             'account_type' => 'user',
             'account_id' => (int) $user['id'],
             'email' => (string) $user['email'],
-            'portal' => in_array($user['role'], doctorRoles(), true) ? 'doctor' : 'staff',
+            'portal' => $portal,
         ];
     }
 
@@ -63,6 +69,27 @@ try {
             'account_id' => (int) $patient['account_id'],
             'email' => (string) $patient['email'],
             'portal' => 'patient',
+        ];
+    }
+
+    $adminQuery = $db->prepare(
+        'SELECT id, COALESCE(NULLIF(email, ""), username) AS email
+         FROM admin_accounts
+         WHERE is_active=1 AND approval_status="approved"
+           AND (email = :email OR username = :username)
+         FOR UPDATE'
+    );
+    $adminQuery->execute([':email' => $email, ':username' => $email]);
+    foreach ($adminQuery->fetchAll() as $admin) {
+        $adminEmail = (string) $admin['email'];
+        if (!filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) {
+            continue;
+        }
+        $accounts[] = [
+            'account_type' => 'admin',
+            'account_id' => (int) $admin['id'],
+            'email' => $adminEmail,
+            'portal' => 'admin',
         ];
     }
 

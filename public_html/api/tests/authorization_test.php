@@ -107,11 +107,13 @@ function runScenario(string $tree, string $scenario): string {
 $contentAdmin = ['id' => 7, 'role' => 'admin_content', 'session_type' => 'admin_content'];
 $superAdmin = ['id' => 1, 'role' => 'super_admin', 'session_type' => 'admin_content'];
 $systemAdmin = ['id' => 1, 'role' => 'admin', 'session_type' => 'user'];
+$rbacAdmin = ['id' => 3, 'role' => 'admin', 'session_type' => 'admin_content', 'rbac_account_type' => 'admin_account'];
 $clinicalUser = ['id' => 2, 'role' => 'medical_officer', 'session_type' => 'user'];
 
 check(isSessionRoleConsistent($contentAdmin), 'Content Admin session identity is accepted.');
 check(isSessionRoleConsistent($superAdmin), 'Super Admin role is accepted on an administrator session.');
 check(isSessionRoleConsistent($systemAdmin), 'Full System Admin session identity is accepted.');
+check(isSessionRoleConsistent($rbacAdmin), 'RBAC administrator role is accepted only with its server-assigned account type.');
 check(!isSessionRoleConsistent(['role' => 'admin_content', 'session_type' => 'user']), 'Content Admin cannot impersonate a system user.');
 check(!isSessionRoleConsistent(['role' => 'admin', 'session_type' => 'admin_content']), 'System Admin cannot use a Content Admin session.');
 check(hasPermission($contentAdmin, 'manage_homepage_content'), 'Content Admin retains approved website content permission.');

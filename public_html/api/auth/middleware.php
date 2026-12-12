@@ -125,14 +125,15 @@ function getAuthUser(): ?array {
         // 3. Check admin_sessions (content management)
         $stmt = $db->prepare('
             SELECT a.*, s.token, s.expires_at, \'admin_content\' AS session_type,
-                   COALESCE((
+                   \'admin_account\' AS rbac_account_type,
+                   (
                        SELECT r.slug
                        FROM admin_account_roles ar
                        JOIN admin_roles r ON r.id = ar.role_id AND r.is_active = 1
                        WHERE ar.account_type = \'admin_account\' AND ar.account_id = a.id
                        ORDER BY CASE r.slug WHEN \'super_admin\' THEN 0 WHEN \'system_admin\' THEN 1 ELSE 2 END
                        LIMIT 1
-                   ), \'content_admin\') AS account_role
+                   ) AS account_role
             FROM admin_sessions s 
             JOIN admin_accounts a ON s.admin_id = a.id 
             WHERE (s.token = :token OR s.token_hash = :token_hash)
@@ -144,7 +145,20 @@ function getAuthUser(): ?array {
         $stmt->execute([':token' => $token, ':token_hash' => $tokenHash]);
         $admin = $stmt->fetch();
         
-        if ($admin && isCentralSessionActive('admin_content', (int) $admin['id'], $tokenHash)) {
+        $validAdminRoles = [
+            'super_admin',
+            'system_admin',
+            'admin',
+            'administrator',
+            'content_admin',
+            'appointment_admin',
+            'finance_admin',
+            'medical_education_admin',
+        ];
+        if ($admin
+            && is_string($admin['account_role'] ?? null)
+            && in_array($admin['account_role'], $validAdminRoles, true)
+            && isCentralSessionActive('admin_content', (int) $admin['id'], $tokenHash)) {
             // Update last activity
             $updateStmt = $db->prepare('UPDATE admin_sessions SET last_activity = NOW() WHERE token = :token');
             $updateStmt->execute([':token' => $token]);
@@ -251,7 +265,9 @@ function hasPermission(array $user, string $permission): bool {
 
     try {
         $db = Database::getInstance();
-        $accountType = ($user['session_type'] ?? '') === 'admin_content' ? 'admin_account' : 'user';
+        $accountType = (string) ($user['rbac_account_type'] ?? (
+            ($user['session_type'] ?? '') === 'admin_content' ? 'admin_account' : 'user'
+        ));
         $accountId = (int) ($user['id'] ?? 0);
         $permissionStmt = $db->prepare(
             'SELECT id FROM admin_permissions WHERE key_name=:key_name AND is_active=1'

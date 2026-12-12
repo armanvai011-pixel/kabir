@@ -55,6 +55,17 @@ try {
             404
         );
     }
+    $submittedPhoneDigits = preg_replace('/\D+/', '', $phone) ?: '';
+    $patientPhoneDigits = preg_replace('/\D+/', '', (string) ($patient['patient_phone'] ?? '')) ?: '';
+    $submittedNational = strlen($submittedPhoneDigits) === 11 && str_starts_with($submittedPhoneDigits, '0')
+        ? substr($submittedPhoneDigits, 1)
+        : $submittedPhoneDigits;
+    $patientNational = strlen($patientPhoneDigits) === 11 && str_starts_with($patientPhoneDigits, '0')
+        ? substr($patientPhoneDigits, 1)
+        : $patientPhoneDigits;
+    if ($patientPhoneDigits === '' || ($submittedPhoneDigits !== $patientPhoneDigits && $submittedNational !== $patientNational)) {
+        errorResponse('The mobile number does not match this clinic registration record.', 422);
+    }
     
     // Check if phone already registered
     $stmt = $db->prepare('SELECT id, status FROM patient_login WHERE phone = :phone LIMIT 1');
@@ -74,6 +85,16 @@ try {
                     status = "pending",
                     approved_by = NULL,
                     approved_at = NULL,
+                    approved_by_account_type = NULL,
+                    approved_by_account_id = NULL,
+                    rejection_reason = NULL,
+                    reapplication_count = reapplication_count + 1,
+                    reapplication_at = NOW(),
+                    approved_by_account_type = NULL,
+                    approved_by_account_id = NULL,
+                    rejection_reason = NULL,
+                    reapplication_count = reapplication_count + 1,
+                    reapplication_at = NOW(),
                     updated_at = NOW()
                 WHERE id = :id
             ');

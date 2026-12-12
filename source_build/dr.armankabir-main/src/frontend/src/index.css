@@ -4,6 +4,10 @@
 @tailwind components;
 @tailwind utilities;
 
+[id] {
+  scroll-margin-top: 5rem;
+}
+
 @font-face {
   font-family: "Bricolage Grotesque";
   src: url("/assets/fonts/BricolageGrotesque.ttf") format("truetype");

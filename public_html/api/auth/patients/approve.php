@@ -17,7 +17,13 @@ handleCors();
 requireMethod('POST');
 
 $user = requireAuth();
-if (!hasPermission($user, 'manage_patient_accounts')) {
+$canApprove = hasPermission($user, 'manage_patient_accounts');
+if (($user['session_type'] ?? '') === 'user'
+    && in_array($user['role'] ?? '', doctorRoles(), true)
+    && $canApprove) {
+    $canApprove = true;
+}
+if (!$canApprove) {
     errorResponse('Access denied. You cannot approve patient accounts.',403);
 }
 
@@ -31,12 +37,14 @@ $patientLoginId = (int)$input['patient_login_id'];
 
 try {
     $db = Database::getInstance();
+    $db->beginTransaction();
     
     $stmt = $db->prepare('
         SELECT pl.*, p.full_name, p.register_number 
         FROM patient_login pl
         JOIN patients p ON pl.patient_id = p.id
         WHERE pl.id = :id
+        FOR UPDATE
         LIMIT 1
     ');
     $stmt->execute([':id' => $patientLoginId]);
@@ -51,13 +59,20 @@ try {
     }
     
     // Approve
-    $stmt = $db->prepare('UPDATE patient_login SET status = "approved", approved_by = :approved_by, approved_at = NOW() WHERE id = :id');
+    $legacyApprovedBy = ($user['session_type'] ?? '') === 'user' ? (int) $user['id'] : null;
+    $stmt = $db->prepare(
+        'UPDATE patient_login SET status="approved", approved_by=:approved_by,
+         approved_by_account_type=:account_type, approved_by_account_id=:account_id,
+         approved_at=NOW(), rejection_reason=NULL WHERE id=:id'
+    );
     $stmt->execute([
-        ':approved_by' => $user['id'],
+        ':approved_by' => $legacyApprovedBy,
+        ':account_type' => (string) ($user['session_type'] ?? ''),
+        ':account_id' => (int) $user['id'],
         ':id' => $patientLoginId,
     ]);
     logAudit((int) $user['id'], (int) $patientLogin['patient_id'], 'approve', 'patient_login', $patientLoginId, ['status' => 'pending'], ['status' => 'approved']);
-    
+    $db->commit();
     successResponse([
         'patient_login_id' => $patientLoginId,
         'patient_name' => $patientLogin['full_name'],
@@ -65,7 +80,10 @@ try {
         'status' => 'approved',
     ], 'Patient approved successfully');
     
-} catch (\Exception $e) {
+} catch (\Throwable $e) {
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
     error_log('Patient approval error: ' . $e->getMessage());
     errorResponse('Failed to approve patient', 500);
 }

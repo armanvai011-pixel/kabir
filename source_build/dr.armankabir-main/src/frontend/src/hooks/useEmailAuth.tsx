@@ -66,13 +66,15 @@ interface EmailAuthContextValue {
     email: string;
     password: string;
     full_name: string;
+    name_bn?: string;
     role?: string;
+    account_type?: "doctor"|"staff";
+    requested_category?: string;
     specialization?: string;
     phone?: string;
     designation?: string;
     degree?: string;
     hospital_name?: string;
-    bmdc_registration?: string;
     bmdc_registration?: string;
   }) => Promise<void>;
   signIn: (email: string, password: string, portal?: "doctor"|"staff"|"all") => Promise<void>;
@@ -168,12 +170,16 @@ export function EmailAuthProvider({ children }: { children: React.ReactNode }) {
       email: string;
       password: string;
       full_name: string;
+      name_bn?: string;
       role?: string;
+      account_type?: "doctor"|"staff";
+      requested_category?: string;
       specialization?: string;
       phone?: string;
       designation?: string;
       degree?: string;
       hospital_name?: string;
+      bmdc_registration?: string;
     }) => {
       setIsLoggingIn(true);
       setAuthError(null);
@@ -182,6 +188,9 @@ export function EmailAuthProvider({ children }: { children: React.ReactNode }) {
           email: data.email,
           password: data.password,
           full_name: data.full_name,
+          name_bn: data.name_bn,
+          account_type: data.account_type,
+          requested_category: data.requested_category,
           role: data.role ?? "doctor",
           specialization: data.specialization ?? "",
           phone: data.phone ?? "",

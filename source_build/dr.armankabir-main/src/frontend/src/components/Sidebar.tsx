@@ -88,6 +88,7 @@ type AppRoute =
 	| "/Admin/Roles"
 	| "/Admin/Audit"
 	| "/Admin/Navigation"
+	| "/Admin/PublicNavigation"
 	| "/Admin/Settings";
 
 function roleTitle(role: StaffRole) {

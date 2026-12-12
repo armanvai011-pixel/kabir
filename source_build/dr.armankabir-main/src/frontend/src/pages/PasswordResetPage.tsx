@@ -7,7 +7,7 @@ import { authService } from "@/services/auth";
 import { ArrowLeft, CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 
-type LoginPortal = "doctor" | "staff" | "patient";
+type LoginPortal = "doctor" | "staff" | "patient" | "student" | "admin";
 type PageState =
 	| "checking"
 	| "ready"
@@ -17,11 +17,11 @@ type PageState =
 	| "success";
 
 function isLoginPortal(value: string | null): value is LoginPortal {
-	return value === "doctor" || value === "staff" || value === "patient";
+	return value === "doctor" || value === "staff" || value === "patient" || value === "student" || value === "admin";
 }
 
 function loginUrl(portal: LoginPortal): string {
-	return `/?login=${portal}`;
+	return `/login?portal=${portal}`;
 }
 
 export default function PasswordResetPage() {

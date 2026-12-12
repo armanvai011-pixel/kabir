@@ -22,8 +22,9 @@ try {
     $db = Database::getInstance();
     
     $stmt = $db->query('
-        SELECT id, email, full_name, name_bn, role, specialization, phone, 
-               bmdc_registration, registration_status, created_at
+        SELECT id, email, full_name, name_bn, role, actual_role, requested_category,
+                   department, specialization, phone, designation, degree,
+                   bmdc_registration, registration_status, created_at
         FROM users 
         WHERE registration_status = "pending"
         ORDER BY created_at DESC

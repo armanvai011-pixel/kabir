@@ -18,6 +18,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useSiteConfig } from "@/hooks/useSiteConfig";
 import { AlertTriangle, Phone, Send } from "lucide-react";
 import { useState } from "react";
+import { useEffect } from "react";
+import { publicNavigationService } from "@/services/publicNavigation";
 
 interface Props {
   open: boolean;
@@ -27,6 +29,10 @@ interface Props {
 export default function EmergencyConsultationModal({ open, onClose }: Props) {
   const { config, isLoading, isError } = useSiteConfig();
   const emergencyContacts = config.emergencyContacts;
+  const [emergencyPhone,setEmergencyPhone]=useState("");
+  const [emergencyWhatsapp,setEmergencyWhatsapp]=useState("");
+
+  useEffect(()=>{void publicNavigationService.settings().then(({settings})=>{setEmergencyPhone(settings.emergency_phone);setEmergencyWhatsapp(settings.emergency_whatsapp);}).catch(()=>{});},[]);
 
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
@@ -42,7 +48,8 @@ export default function EmergencyConsultationModal({ open, onClose }: Props) {
     }
     setError("");
     const contact = emergencyContacts.find((c) => c.doctorName === doctor);
-    const number = contact?.whatsappNumber || "";
+    const number = emergencyWhatsapp.replace(/^\+/, "") || contact?.whatsappNumber?.replace(/^\+/, "") || "";
+    if (!number) { setError("Emergency WhatsApp is not configured."); return; }
     const phonePart = phone ? `\nPhone: ${phone}` : "";
     const baseMessage = [
       contact?.prefilledMessage || `Emergency Consultation Request\n\nDoctor: ${doctor}`,

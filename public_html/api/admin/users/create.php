@@ -3,6 +3,11 @@ require_once __DIR__ . '/../../auth/middleware.php';
 handleCors();
 requireMethod('POST');
 $admin=requireAdmin();
+if (($admin['session_type'] ?? '') !== 'admin_content'
+    || ($admin['role'] ?? '') !== 'super_admin'
+    || !hasPermission($admin, 'create_admin')) {
+    errorResponse('Only the Super Admin can create administrator accounts.',403);
+}
 requireCsrfToken();
 $input=getJsonInput();
 $username=trim((string)($input['username']??''));

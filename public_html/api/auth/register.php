@@ -11,7 +11,8 @@
  *   "designation": "Dr.|Prof.|Mr.|Ms.|...",
  *   "degree": "...",
  *   "hospital_name": "...",
- *   "role": "doctor|nurse|reception|...",
+ *   "account_type": "doctor|staff",
+ *   "requested_category": "Doctor|Receptionist|Nurse|...",
  *   "specialization": "...",
  *   "phone": "...",
  *   "bmdc_registration": "..."
@@ -47,7 +48,16 @@ $nameBn = trim($input['name_bn'] ?? '');
 $designation = trim($input['designation'] ?? '');
 $degree = trim($input['degree'] ?? '');
 $hospitalName = trim($input['hospital_name'] ?? '');
-$role = trim($input['role'] ?? 'doctor');
+$department = trim((string) ($input['department'] ?? ''));
+$accountType = strtolower(trim((string) ($input['account_type'] ?? '')));
+$requestedCategory = trim((string) ($input['requested_category'] ?? $input['role'] ?? ''));
+if ($accountType === '' && $requestedCategory !== '') {
+    $accountType = in_array(strtolower($requestedCategory), doctorRoles(), true) ? 'doctor' : 'staff';
+}
+if (!in_array($accountType, ['doctor', 'staff'], true)) {
+    errorResponse('Invalid account type', 422);
+}
+$role = $accountType === 'doctor' ? 'doctor' : 'staff';
 $specialization = trim($input['specialization'] ?? '');
 $phone = sanitizePhone($input['phone'] ?? '');
 $bmdcRegistration = trim($input['bmdc_registration'] ?? '');
@@ -56,6 +66,7 @@ $bmdcRegistration = trim($input['bmdc_registration'] ?? '');
 $designation = $designation !== '' ? $designation : null;
 $degree = $degree !== '' ? $degree : null;
 $hospitalName = $hospitalName !== '' ? $hospitalName : null;
+$department = $department !== '' ? $department : null;
 $nameBn = $nameBn !== '' ? $nameBn : null;
 $specialization = $specialization !== '' ? $specialization : null;
 $phone = $phone !== '' ? $phone : null;
@@ -70,11 +81,6 @@ if (empty($email)) {
 $passwordError = validatePasswordStrength($password);
 if ($passwordError) {
     errorResponse($passwordError, 400);
-}
-
-// Validate role
-if (!in_array($role, staffRoles(), true)) {
-    errorResponse('Invalid role specified', 400);
 }
 
 try {
@@ -100,12 +106,17 @@ try {
                     designation = :designation,
                     degree = :degree,
                     hospital_name = :hospital_name,
+                    department = :department,
                     role = :role,
+                    requested_category = :requested_category,
+                    actual_role = NULL,
                     specialization = :specialization,
                     phone = :phone,
                     bmdc_registration = :bmdc_registration,
                     registration_status = "pending",
                     is_active = 0,
+                    reapplication_count = reapplication_count + 1,
+                    reapplication_at = NOW(),
                     approved_by = NULL,
                     approved_at = NULL,
                     updated_at = NOW()
@@ -118,7 +129,10 @@ try {
                 ':designation' => $designation,
                 ':degree' => $degree,
                 ':hospital_name' => $hospitalName,
+                ':department' => $department,
+                ':department' => $department,
                 ':role' => $role,
+                ':requested_category' => $requestedCategory !== '' ? $requestedCategory : null,
                 ':specialization' => $specialization,
                 ':phone' => $phone,
                 ':bmdc_registration' => $bmdcRegistration,
@@ -126,16 +140,6 @@ try {
             ]);
 
             assertRowsAffected($updateStmt, 'register.reregister', 're-registration');
-            $roleRow = $db->prepare('SELECT id FROM admin_roles WHERE slug=:slug LIMIT 1');
-            $roleRow->execute([':slug'=>$role]);
-            $roleId=(int)$roleRow->fetchColumn();
-            if ($roleId>0) {
-                $db->prepare('DELETE FROM user_roles WHERE user_id=:user_id')
-                    ->execute([':user_id'=>(int)$existing['id']]);
-                $db->prepare('INSERT IGNORE INTO user_roles (user_id,role_id) VALUES (:user_id,:role_id)')
-                    ->execute([':user_id'=>(int)$existing['id'],':role_id'=>$roleId]);
-            }
-
             // Log audit
             logAudit(null, null, 'update', 'user', $existing['id'],
                 ['action' => 're-registration'],
@@ -156,8 +160,8 @@ try {
 
     // Insert new user with pending status
     $stmt = $db->prepare('
-        INSERT INTO users (email, password_hash, full_name, name_bn, designation, degree, hospital_name, role, specialization, phone, bmdc_registration, is_active, registration_status, email_verified_at)
-        VALUES (:email, :password_hash, :full_name, :name_bn, :designation, :degree, :hospital_name, :role, :specialization, :phone, :bmdc_registration, 0, "pending", NULL)
+        INSERT INTO users (email, password_hash, full_name, name_bn, designation, degree, hospital_name, department, role, requested_category, actual_role, specialization, phone, bmdc_registration, is_active, registration_status, approval_status, email_verified_at)
+        VALUES (:email, :password_hash, :full_name, :name_bn, :designation, :degree, :hospital_name, :department, :role, :requested_category, NULL, :specialization, :phone, :bmdc_registration, 0, "pending", "pending", NULL)
     ');
     $stmt->execute([
         ':email' => $email,
@@ -168,20 +172,13 @@ try {
         ':degree' => $degree,
         ':hospital_name' => $hospitalName,
         ':role' => $role,
+        ':requested_category' => $requestedCategory !== '' ? $requestedCategory : null,
         ':specialization' => $specialization,
         ':phone' => $phone,
         ':bmdc_registration' => $bmdcRegistration,
     ]);
 
     $userId = (int) $db->lastInsertId();
-    $roleRow = $db->prepare('SELECT id FROM admin_roles WHERE slug=:slug LIMIT 1');
-    $roleRow->execute([':slug'=>$role]);
-    $roleId=(int)$roleRow->fetchColumn();
-    if ($roleId>0) {
-        $db->prepare('INSERT IGNORE INTO user_roles (user_id,role_id) VALUES (:user_id,:role_id)')
-            ->execute([':user_id'=>$userId,':role_id'=>$roleId]);
-    }
-
     // Never report success unless the row actually exists in MySQL.
     if ($userId < 1) {
         authError('register.insert', 'INSERT returned no lastInsertId', [

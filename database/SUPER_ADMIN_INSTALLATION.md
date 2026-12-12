@@ -10,12 +10,14 @@ external `.env` file one directory above `public_html` (the location read by
 `public_html/config.php`):
 
 ```ini
-SUPER_ADMIN_USERNAME=<installer-chosen-username>
+SUPER_ADMIN_USERNAME=arman@gmail.com
 SUPER_ADMIN_PASSWORD=<installer-chosen-password>
 SUPER_ADMIN_BOOTSTRAP_TOKEN=<temporary-random-install-token>
 ```
 
-Set a non-empty password of the administrator's choice. Do not put these
+Enter the project owner's password directly in cPanel's protected environment
+configuration; do not send it in chat or commit it. Set a non-empty password.
+Do not put these
 values in the repository, `public_html/env.json`, frontend variables, or SQL.
 Keep the `.env` file readable only by the application account.
 
@@ -29,7 +31,9 @@ Keep the `.env` file readable only by the application account.
    central RBAC tables exist.
 3. Configure the database settings, `JWT_SECRET`, and the three
    `SUPER_ADMIN_*` values above on the server.
-4. Open `/setup.php`, enter only the temporary installation token, and submit.
+4. Open `/setup.php` over HTTPS, enter only the temporary installation token,
+   and submit. The installer will stop without changes if an existing locked
+   Super Admin has a different configured username.
    The PHP process reads the configured username and password server-side,
    hashes the password with `password_hash()`, inserts the account and role in
    a transaction, and verifies the inserted hash, active state, approval
@@ -38,8 +42,11 @@ Keep the `.env` file readable only by the application account.
    username and password. The login API verifies the hash with
    `password_verify()` and returns the role from the central role assignment.
 6. After verification, remove `SUPER_ADMIN_BOOTSTRAP_TOKEN` from server
-   configuration. Keep the Super Admin username/password protected; update
-   the password through the authenticated password-change workflow if needed.
+   configuration. In cPanel File Manager, then remove `public_html/setup.php`
+   (or deny public access to it); keep the API endpoint protected and confirm
+   it returns 403 without the token. Keep the Super Admin username/password
+   protected; update the password through the authenticated password-change
+   workflow if needed.
 
 The setup step is idempotent. Once the singleton installation marker has an
 account ID, reruns verify that account and its role/status without changing its

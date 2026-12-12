@@ -33,6 +33,12 @@ $name = trim($input['name']);
 $email = sanitizeEmail($input['email']);
 $password = $input['password'];
 $studentId = trim($input['student_id']);
+if ($studentId === '') {
+    errorResponse('Student ID is required.', 400);
+}
+if (strlen($studentId) > 50) {
+    errorResponse('Student ID is too long.', 422);
+}
 
 // Validate email
 if (empty($email)) {
@@ -53,6 +59,16 @@ $existing = $stmt->fetch();
 
 if ($existing) {
     if ($existing['registration_status'] === 'rejected') {
+        $studentIdCheck = $db->prepare(
+            'SELECT id FROM classroom_students WHERE student_id = :student_id AND user_id != :user_id LIMIT 1'
+        );
+        $studentIdCheck->execute([
+            ':student_id' => $studentId,
+            ':user_id' => (int) $existing['id'],
+        ]);
+        if ($studentIdCheck->fetchColumn()) {
+            errorResponse('This student ID is already registered.', 409);
+        }
         // Re-registration after rejection - update the record
         $passwordHash = password_hash($password, PASSWORD_BCRYPT);
         $updateStmt = $db->prepare('
@@ -60,6 +76,9 @@ if ($existing) {
                 password_hash = :password_hash,
                 full_name = :full_name,
                 registration_status = "pending",
+                approval_status = "pending",
+                actual_role = NULL,
+                is_active = 0,
                 approved_by = NULL,
                 approved_at = NULL,
                 updated_at = NOW()
@@ -112,10 +131,16 @@ if ($existing) {
 // Hash password
 $passwordHash = password_hash($password, PASSWORD_BCRYPT);
 
+$studentIdCheck = $db->prepare('SELECT id FROM classroom_students WHERE student_id = :student_id LIMIT 1');
+$studentIdCheck->execute([':student_id' => $studentId]);
+if ($studentIdCheck->fetchColumn()) {
+    errorResponse('This student ID is already registered.', 409);
+}
+
 // Insert new user into users table with pending status
 $stmt = $db->prepare('
-    INSERT INTO users (email, password_hash, full_name, role, is_active, registration_status, email_verified_at)
-    VALUES (:email, :password_hash, :full_name, "student", 1, "pending", NULL)
+    INSERT INTO users (email, password_hash, full_name, role, actual_role, is_active, registration_status, approval_status, email_verified_at)
+    VALUES (:email, :password_hash, :full_name, "student", NULL, 0, "pending", "pending", NULL)
 ');
 $stmt->execute([
     ':email' => $email,

@@ -34,8 +34,8 @@ try {
     if ($role === 'admin') errorResponse('Admin role cannot be assigned by the approval workflow.',403);
 
     $update = $db->prepare(
-        "UPDATE users SET registration_status='approved', is_active=1, approved_by=:approved_by,
-         approved_at=NOW(), role=:role, updated_at=NOW() WHERE id=:id"
+        "UPDATE users SET registration_status='approved', approval_status='approved', is_active=1,
+         approved_by=:approved_by, approved_at=NOW(), role=:role, actual_role=:role, updated_at=NOW() WHERE id=:id"
     );
     $update->execute([':approved_by'=>(int)$admin['id'],':role'=>$role,':id'=>$targetUserId]);
     if ($update->rowCount() !== 1) errorResponse('Approval did not persist.',500);

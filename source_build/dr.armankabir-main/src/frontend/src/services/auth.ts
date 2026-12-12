@@ -213,12 +213,16 @@ export const authService = {
     email: string;
     password: string;
     full_name: string;
+    name_bn?: string;
     role?: string;
+    account_type?: "doctor"|"staff";
+    requested_category?: string;
     specialization?: string;
     phone?: string;
     designation?: string;
     degree?: string;
     hospital_name?: string;
+    department?: string;
     bmdc_registration?: string;
   }): Promise<{ status: string; message: string }> {
     return post<{ status: string; message: string }>('/auth/register.php', data);

@@ -54,7 +54,7 @@ try {
         logAudit(null, null, 'failed_admin_login', 'admin', null, null, ['username' => $username, 'reason' => 'not_found']);
         errorResponse('Invalid username or password', 401);
     }
-    $approvalStatus = (string) ($admin['approval_status'] ?? 'approved');
+    $approvalStatus = (string) ($admin['approval_status'] ?? '');
     if (!$admin['is_active'] || $approvalStatus !== 'approved') {
         logAudit(null, null, 'failed_admin_login', 'admin', $admin['id'], null, ['reason' => 'account_not_approved']);
         errorResponse('This administrator account is not approved or active.', 403);
@@ -75,7 +75,23 @@ try {
          LIMIT 1'
     );
     $roleStmt->execute([':account_type' => 'admin_account', ':account_id' => (int) $admin['id']]);
-    $role = (string) ($roleStmt->fetchColumn() ?: 'content_admin');
+    $role = $roleStmt->fetchColumn();
+    $validAdminRoles = [
+        'super_admin',
+        'system_admin',
+        'admin',
+        'administrator',
+        'content_admin',
+        'appointment_admin',
+        'finance_admin',
+        'medical_education_admin',
+    ];
+    if (!is_string($role) || !in_array($role, $validAdminRoles, true)) {
+        logAudit(null, null, 'failed_admin_login', 'admin', $admin['id'], null, [
+            'reason' => 'missing_or_invalid_active_role',
+        ]);
+        errorResponse('This administrator account has no valid active role assignment.', 403);
+    }
 
     if (session_status() !== PHP_SESSION_ACTIVE || !session_regenerate_id(true)) {
         error_log('Admin login could not regenerate the PHP session ID.');

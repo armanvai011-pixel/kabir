@@ -19,7 +19,7 @@ $find=$db->prepare('SELECT id,email,full_name,role,registration_status FROM user
 $find->execute([':id'=>$targetUserId]);$target=$find->fetch();
 if(!$target)errorResponse('User not found',404);
 if($target['registration_status']!== 'pending')errorResponse('User is not pending approval. Current status: '.$target['registration_status'],409);
-$update=$db->prepare("UPDATE users SET registration_status='rejected',is_active=0,approved_by=:admin_id,approved_at=NOW(),rejection_reason=:reason,updated_at=NOW() WHERE id=:id");
+$update=$db->prepare("UPDATE users SET registration_status='rejected',approval_status='rejected',is_active=0,approved_by=:admin_id,approved_at=NOW(),rejection_reason=:reason,actual_role=NULL,updated_at=NOW() WHERE id=:id");
 $update->execute([':admin_id'=>(int)$admin['id'],':reason'=>$reason!==''?$reason:null,':id'=>$targetUserId]);
 if($update->rowCount()<1)errorResponse('Rejection did not persist.',500);
 $db->prepare('DELETE FROM user_sessions WHERE user_id=:id')->execute([':id'=>$targetUserId]);

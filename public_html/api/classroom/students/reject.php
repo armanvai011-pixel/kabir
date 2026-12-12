@@ -9,10 +9,11 @@
 
 require_once __DIR__ . '/../../config_loader.php';
 require_once __DIR__ . '/../../helpers.php';
+require_once __DIR__ . '/../../auth/middleware.php';
 
 handleCors();
 requireMethod('POST');
-requireAdmin();
+$admin = requirePermission('manage_users');
 
 $input = getJsonInput();
 
@@ -29,6 +30,7 @@ $reason = trim($input['reason']);
 
 try {
     $db = Database::getInstance();
+    $db->beginTransaction();
     
     // Check if student exists
     $stmt = $db->prepare(''
@@ -36,7 +38,7 @@ try {
         . 'u.email, u.full_name as user_full_name '
         . 'FROM classroom_students cs '
         . 'JOIN users u ON cs.user_id = u.id '
-        . 'WHERE cs.id = :student_id'
+        .         'WHERE cs.id = :student_id FOR UPDATE'
     );
     $stmt->execute([':student_id' => $studentId]);
     $student = $stmt->fetch();
@@ -58,19 +60,27 @@ try {
     // Also update the user's registration_status
     $userUpdate = $db->prepare(''
         . 'UPDATE users SET '
-        . 'registration_status = "rejected", '
+        .         'registration_status = "rejected", '
+        . 'approval_status = "rejected", '
+        . 'actual_role = NULL, '
+        . 'rejection_reason = :reason, '
         . 'is_active = 0 '
         . 'WHERE id = :user_id'
     );
-    $userUpdate->execute([':user_id' => $student['user_id']]);
+    $userUpdate->execute([
+        ':reason' => $reason,
+        ':user_id' => $student['user_id'],
+    ]);
     
     // Log audit
     logAudit($student['user_id'], null, 'reject', 'student', $studentId, null, [
         'action' => 'reject',
         'student_id' => $student['student_id'],
         'reason' => $reason,
-        'rejected_by' => 'admin',
+        'rejected_by' => (int) $admin['id'],
+        'rejected_by_session_type' => $admin['session_type'] ?? null,
     ]);
+    $db->commit();
     
     successResponse([
         'student_id' => $studentId,
@@ -80,7 +90,10 @@ try {
         'message' => 'Student has been rejected.',
     ], 'Student rejected successfully');
     
-} catch (\Exception $e) {
+} catch (\Throwable $e) {
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
     error_log('Reject student error: ' . $e->getMessage());
     errorResponse('Failed to reject student. Please try again.', 500);
 }

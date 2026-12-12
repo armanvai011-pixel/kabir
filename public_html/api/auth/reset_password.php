@@ -68,6 +68,16 @@ try {
         $accountQuery->execute([':id' => $accountId]);
         $account = $accountQuery->fetch();
         $patientId = $account ? (int) $account['patient_id'] : null;
+    } elseif ($accountType === 'admin') {
+        $accountQuery = $db->prepare(
+            'SELECT id, COALESCE(NULLIF(email, ""), username) AS email
+             FROM admin_accounts
+             WHERE id = :id
+             LIMIT 1
+             FOR UPDATE'
+        );
+        $accountQuery->execute([':id' => $accountId]);
+        $account = $accountQuery->fetch();
     } else {
         $account = false;
     }
@@ -111,13 +121,21 @@ try {
                     ->execute([':id' => $linkedAdminId]);
             }
         }
-    } else {
+    } elseif ($accountType === 'patient') {
         $update = $db->prepare('UPDATE patient_login SET password_hash = :hash WHERE id = :id');
         $update->execute([':hash' => $passwordHash, ':id' => $accountId]);
         $db->prepare('DELETE FROM patient_sessions WHERE patient_login_id = :id')
             ->execute([':id' => $accountId]);
         $db->prepare('UPDATE auth_sessions SET revoked_at = NOW()
                       WHERE account_type = \'patient\' AND account_id = :id AND revoked_at IS NULL')
+            ->execute([':id' => $accountId]);
+    } else {
+        $update = $db->prepare('UPDATE admin_accounts SET password_hash = :hash WHERE id = :id');
+        $update->execute([':hash' => $passwordHash, ':id' => $accountId]);
+        $db->prepare('DELETE FROM admin_sessions WHERE admin_id = :id')
+            ->execute([':id' => $accountId]);
+        $db->prepare('UPDATE auth_sessions SET revoked_at = NOW()
+                      WHERE account_type = \'admin_content\' AND account_id = :id AND revoked_at IS NULL')
             ->execute([':id' => $accountId]);
     }
 

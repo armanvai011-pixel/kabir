@@ -14,7 +14,8 @@ export type AdminSection =
 	| "audit"
 	| "settings"
 	| "administration"
-	| "navigation";
+	| "navigation"
+	| "publicNavigation";
 
 export type AdminPrincipal =
 	| "content-admin"
@@ -33,7 +34,8 @@ export function canAccessAdminSection(
 		(section === "dashboard" ||
 			section === "content" ||
 			section === "footer" ||
-			section === "doctorProfiles")
+			section === "doctorProfiles" ||
+			section === "publicNavigation")
 	);
 }
 
@@ -69,6 +71,7 @@ const adminSectionByPath: Record<string, AdminSection> = {
 	"/Admin/Audit": "audit",
 	"/Admin/Settings": "settings",
 	"/Admin/Navigation": "navigation",
+	"/Admin/PublicNavigation": "publicNavigation",
 };
 
 const contentAdminPaths = new Set([
@@ -78,6 +81,7 @@ const contentAdminPaths = new Set([
 	"/Admin/Content",
 	"/Admin/Footer",
 	"/Admin/DoctorProfiles",
+	"/Admin/PublicNavigation",
 ]);
 
 export function canAccessAdminPath(

@@ -1,0 +1,2505 @@
+import { h as createLucideIcon, r as reactExports, j as jsxRuntimeExports, a6 as FlaskConical, B as Button, a1 as TriangleAlert, L as Label, I as Input, u as ue, Z as storage, g as get, a5 as ClipboardList, X, n as Stethoscope, V as STAFF_ROLE_LABELS, ah as BookOpen, C as CircleCheck, Y as Activity, R as RefreshCw, N as UserCheck, a4 as FileText, p as post } from "./index-DJLpJnJ6.js";
+import { T as Textarea } from "./textarea-Dwatl0aW.js";
+import { u as useRolePermissions } from "./useRolePermissions-DC-EDfu3.js";
+import { f as format } from "./format-BdCnpNvu.js";
+import { P as Plus } from "./plus-BQp896l_.js";
+import { T as Trash2 } from "./trash-2-Bvt5w1Ei.js";
+import { g as generateCategoricalChart, B as Bar, X as XAxis, Y as YAxis, f as formatAxisMap, R as ResponsiveContainer, C as CartesianGrid, T as Tooltip, L as LineChart, b as Legend, a as Line, S as SystemicExaminationSection } from "./SystemicExaminationSection-BQ-HSjBi.js";
+import { D as Droplets } from "./droplets-YWOqPsAA.js";
+import { L as Lock } from "./lock-Eg8lZb9z.js";
+import { M as MessageCircle } from "./message-circle-DerrlUVN.js";
+import { L as Layers } from "./layers-CEqrkm0-.js";
+import { P as Pill } from "./pill-AILJBotU.js";
+import { S as Send } from "./send-bD7YtCGX.js";
+import { R as RotateCcw } from "./rotate-ccw-DhRjdCmr.js";
+/**
+ * @license lucide-react v0.511.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const __iconNode$1 = [
+  ["path", { d: "M12 17h1.5", key: "1gkc67" }],
+  ["path", { d: "M12 22h1.5", key: "1my7sn" }],
+  ["path", { d: "M12 2h1.5", key: "19tvb7" }],
+  ["path", { d: "M17.5 22H19a1 1 0 0 0 1-1", key: "10akbh" }],
+  ["path", { d: "M17.5 2H19a1 1 0 0 1 1 1v1.5", key: "1vrfjs" }],
+  ["path", { d: "M20 14v3h-2.5", key: "1naeju" }],
+  ["path", { d: "M20 8.5V10", key: "1ctpfu" }],
+  ["path", { d: "M4 10V8.5", key: "1o3zg5" }],
+  ["path", { d: "M4 19.5V14", key: "ob81pf" }],
+  ["path", { d: "M4 4.5A2.5 2.5 0 0 1 6.5 2H8", key: "s8vcyb" }],
+  ["path", { d: "M8 22H6.5a1 1 0 0 1 0-5H8", key: "1cu73q" }]
+];
+const BookDashed = createLucideIcon("book-dashed", __iconNode$1);
+/**
+ * @license lucide-react v0.511.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const __iconNode = [
+  ["path", { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", key: "1357e3" }],
+  ["path", { d: "M3 3v5h5", key: "1xhq8a" }],
+  ["path", { d: "M12 7v5l4 2", key: "1fdv2h" }]
+];
+const History = createLucideIcon("history", __iconNode);
+var BarChart = generateCategoricalChart({
+  chartName: "BarChart",
+  GraphicalChild: Bar,
+  defaultTooltipEventType: "axis",
+  validateTooltipEventTypes: ["axis", "item"],
+  axisComponents: [{
+    axisType: "xAxis",
+    AxisComp: XAxis
+  }, {
+    axisType: "yAxis",
+    AxisComp: YAxis
+  }],
+  formatAxisMap
+});
+const DRAIN_COLOR_STYLES = {
+  Serous: "bg-yellow-50 text-yellow-800 border-yellow-300",
+  Bloody: "bg-red-50 text-red-800 border-red-300",
+  Bilious: "bg-lime-50 text-lime-800 border-lime-300",
+  Purulent: "bg-orange-50 text-orange-800 border-orange-300"
+};
+function storageKey$1(doctorEmail, patientId) {
+  return `drain_monitoring_${doctorEmail}_${patientId}`;
+}
+function loadDrainEntries(doctorEmail, patientId) {
+  try {
+    const raw = storage.getItem(storageKey$1(doctorEmail, patientId));
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+function saveDrainEntries(doctorEmail, patientId, entries) {
+  storage.setItem(
+    storageKey$1(doctorEmail, patientId),
+    JSON.stringify(entries)
+  );
+}
+function DrainMonitor({
+  patientId,
+  doctorEmail,
+  canEdit
+}) {
+  const today = format(/* @__PURE__ */ new Date(), "yyyy-MM-dd");
+  const [entries, setEntries] = reactExports.useState(
+    () => loadDrainEntries(doctorEmail, patientId)
+  );
+  const [showForm, setShowForm] = reactExports.useState(false);
+  const [form, setForm] = reactExports.useState({
+    drainType: "JP",
+    amount: 0,
+    color: "Serous",
+    notes: "",
+    time: format(/* @__PURE__ */ new Date(), "HH:mm")
+  });
+  function setField(key, val) {
+    setForm((f) => ({ ...f, [key]: val }));
+  }
+  function saveEntry() {
+    if (form.amount <= 0) {
+      ue.error("Enter a valid amount > 0");
+      return;
+    }
+    const entry = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2),
+      date: today,
+      time: form.time,
+      drainType: form.drainType,
+      amount: form.amount,
+      color: form.color,
+      notes: form.notes.trim() || void 0,
+      recordedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    const updated = [entry, ...entries];
+    setEntries(updated);
+    saveDrainEntries(doctorEmail, patientId, updated);
+    ue.success(`${form.drainType} drain entry saved`);
+    setForm({
+      drainType: "JP",
+      amount: 0,
+      color: "Serous",
+      notes: "",
+      time: format(/* @__PURE__ */ new Date(), "HH:mm")
+    });
+    setShowForm(false);
+  }
+  function deleteEntry(id) {
+    const updated = entries.filter((e) => e.id !== id);
+    setEntries(updated);
+    saveDrainEntries(doctorEmail, patientId, updated);
+    ue.success("Drain entry removed");
+  }
+  const drainTypes = reactExports.useMemo(() => {
+    const types = new Set(entries.map((e) => e.drainType));
+    return Array.from(types);
+  }, [entries]);
+  const spikeAlerts = reactExports.useMemo(() => {
+    const alerts = [];
+    for (const dt of drainTypes) {
+      const typeEntries = entries.filter((e) => e.drainType === dt);
+      const todayTotal = typeEntries.filter((e) => e.date === today).reduce((s, e) => s + e.amount, 0);
+      const yesterday = format(new Date(Date.now() - 864e5), "yyyy-MM-dd");
+      const yesterdayTotal = typeEntries.filter((e) => e.date === yesterday).reduce((s, e) => s + e.amount, 0);
+      if (yesterdayTotal > 0 && todayTotal - yesterdayTotal > 50) {
+        alerts.push({ drainType: dt, diff: todayTotal - yesterdayTotal });
+      }
+    }
+    return alerts;
+  }, [entries, drainTypes, today]);
+  function getDrainTrendData(drainType) {
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = format(new Date(Date.now() - i * 864e5), "yyyy-MM-dd");
+      const total = entries.filter((e) => e.drainType === drainType && e.date === d).reduce((s, e) => s + e.amount, 0);
+      days.push({ date: d.slice(5), amount: total });
+    }
+    return days;
+  }
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-orange-50 rounded-xl border border-orange-200 p-5", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between mb-3 flex-wrap gap-2", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("h3", { className: "font-bold text-orange-800 flex items-center gap-2 text-base", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(FlaskConical, { className: "w-5 h-5" }),
+          "Drain Monitoring"
+        ] }),
+        canEdit && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          Button,
+          {
+            size: "sm",
+            className: "bg-orange-600 hover:bg-orange-700 text-white gap-1",
+            onClick: () => setShowForm(!showForm),
+            "data-ocid": "drain_monitor.add_entry_button",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Plus, { className: "w-3.5 h-3.5" }),
+              "Add Drain Entry"
+            ]
+          }
+        )
+      ] }),
+      spikeAlerts.map(({ drainType, diff }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "div",
+        {
+          className: "mb-2 bg-amber-100 border border-amber-300 rounded-xl p-3 flex items-start gap-2",
+          "data-ocid": "drain_monitor.spike_alert",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TriangleAlert, { className: "w-4 h-4 text-amber-600 shrink-0 mt-0.5" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-sm text-amber-800", children: [
+              "⚠️ Sudden Drain Increase: ",
+              /* @__PURE__ */ jsxRuntimeExports.jsx("strong", { children: drainType }),
+              " increased by",
+              " ",
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("strong", { children: [
+                "+",
+                diff,
+                " ml"
+              ] }),
+              " compared to yesterday."
+            ] })
+          ]
+        },
+        drainType
+      )),
+      drainTypes.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3", children: drainTypes.map((dt) => {
+        const todayEntries = entries.filter(
+          (e) => e.drainType === dt && e.date === today
+        );
+        const todayTotal = todayEntries.reduce((s, e) => s + e.amount, 0);
+        const latestEntry = todayEntries[0];
+        return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "div",
+          {
+            className: "bg-white rounded-xl border border-orange-200 p-3",
+            "data-ocid": "drain_monitor.summary_card",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between mb-1", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "font-bold text-sm text-orange-800", children: [
+                  dt,
+                  " Drain"
+                ] }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "font-bold text-orange-700", children: [
+                  todayTotal,
+                  " ml"
+                ] })
+              ] }),
+              latestEntry && /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "span",
+                {
+                  className: `text-xs border rounded-full px-2 py-0.5 font-medium ${DRAIN_COLOR_STYLES[latestEntry.color]}`,
+                  children: latestEntry.color
+                }
+              ),
+              todayEntries.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-gray-400", children: "No entries today" })
+            ]
+          },
+          dt
+        );
+      }) })
+    ] }),
+    showForm && canEdit && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-white rounded-xl border border-orange-200 p-5 space-y-4", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("h4", { className: "font-semibold text-orange-800 text-sm", children: "New Drain Entry" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid grid-cols-2 gap-3", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(Label, { className: "text-xs font-semibold", children: "Drain Type" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "select",
+            {
+              value: form.drainType,
+              onChange: (e) => setField("drainType", e.target.value),
+              className: "w-full mt-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300",
+              "data-ocid": "drain_monitor.type_select",
+              children: ["JP", "Hemovac", "T-tube", "Other"].map(
+                (t) => /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: t, children: t }, t)
+              )
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(Label, { className: "text-xs font-semibold", children: "Color" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "select",
+            {
+              value: form.color,
+              onChange: (e) => setField("color", e.target.value),
+              className: "w-full mt-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300",
+              "data-ocid": "drain_monitor.color_select",
+              children: ["Serous", "Bloody", "Bilious", "Purulent"].map((c) => /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: c, children: c }, c))
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(Label, { className: "text-xs font-semibold", children: "Amount (ml)" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Input,
+            {
+              type: "number",
+              min: 0,
+              value: form.amount === 0 ? "" : form.amount,
+              onChange: (e) => setField(
+                "amount",
+                e.target.value === "" ? 0 : Number(e.target.value)
+              ),
+              placeholder: "ml",
+              className: "mt-1",
+              "data-ocid": "drain_monitor.amount_input"
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(Label, { className: "text-xs font-semibold", children: "Time" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "input",
+            {
+              type: "time",
+              value: form.time,
+              onChange: (e) => setField("time", e.target.value),
+              className: "block w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1 font-mono",
+              "data-ocid": "drain_monitor.time_input"
+            }
+          )
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(Label, { className: "text-xs", children: "Notes (optional)" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          Input,
+          {
+            value: form.notes,
+            onChange: (e) => setField("notes", e.target.value),
+            placeholder: "Any additional observations...",
+            className: "mt-1",
+            "data-ocid": "drain_monitor.notes_input"
+          }
+        )
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex gap-2", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          Button,
+          {
+            onClick: saveEntry,
+            className: "bg-orange-600 hover:bg-orange-700 text-white",
+            "data-ocid": "drain_monitor.save_button",
+            children: "Save Entry"
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(Button, { variant: "outline", onClick: () => setShowForm(false), children: "Cancel" })
+      ] })
+    ] }),
+    entries.length > 0 ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-2", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("h4", { className: "font-semibold text-gray-700 text-sm flex items-center gap-2", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(FlaskConical, { className: "w-4 h-4 text-orange-600" }),
+        "Recent Entries"
+      ] }),
+      entries.slice(0, 20).map((e) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "div",
+        {
+          className: "flex items-center justify-between bg-white rounded-xl border border-gray-200 px-4 py-3",
+          "data-ocid": "drain_monitor.entry_row",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-center min-w-[44px]", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs font-bold text-orange-700", children: e.drainType }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-gray-400 font-mono", children: e.time })
+              ] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-sm font-bold text-gray-800", children: [
+                  e.amount,
+                  " ",
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-bold text-gray-500", children: "ml" })
+                ] }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-gray-400", children: e.date })
+              ] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "span",
+                {
+                  className: `text-xs border rounded-full px-2 py-0.5 font-medium ${DRAIN_COLOR_STYLES[e.color]}`,
+                  children: e.color
+                }
+              ),
+              e.notes && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs text-gray-500 hidden sm:inline", children: e.notes })
+            ] }),
+            canEdit && /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "button",
+              {
+                type: "button",
+                onClick: () => deleteEntry(e.id),
+                className: "text-red-400 hover:text-red-600",
+                "data-ocid": "drain_monitor.delete_button",
+                children: /* @__PURE__ */ jsxRuntimeExports.jsx(Trash2, { className: "w-4 h-4" })
+              }
+            )
+          ]
+        },
+        e.id
+      ))
+    ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(
+      "div",
+      {
+        className: "text-center py-8 bg-white rounded-xl border border-gray-200",
+        "data-ocid": "drain_monitor.empty_state",
+        children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(FlaskConical, { className: "w-8 h-8 text-gray-300 mx-auto mb-2" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm text-gray-400", children: "No drain entries yet." })
+        ]
+      }
+    ),
+    drainTypes.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "space-y-4", children: drainTypes.map((dt) => {
+      const data = getDrainTrendData(dt);
+      const hasData = data.some((d) => d.amount > 0);
+      return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "div",
+        {
+          className: "bg-white rounded-xl border border-orange-200 shadow-sm p-4",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("h4", { className: "font-semibold text-orange-800 mb-3 text-sm", children: [
+              dt,
+              " Drain — 7-Day Trend",
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-normal ml-1 opacity-60", children: "(ml/day)" })
+            ] }),
+            hasData ? /* @__PURE__ */ jsxRuntimeExports.jsx(ResponsiveContainer, { width: "100%", height: 160, children: /* @__PURE__ */ jsxRuntimeExports.jsxs(BarChart, { data, children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(CartesianGrid, { strokeDasharray: "3 3", stroke: "#f0f0f0" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(XAxis, { dataKey: "date", tick: { fontSize: 10 } }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                YAxis,
+                {
+                  tick: { fontSize: 10 },
+                  label: {
+                    value: "ml",
+                    angle: -90,
+                    position: "insideLeft",
+                    style: { fontWeight: "bold", fontSize: 10 }
+                  }
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Tooltip, { formatter: (v) => [`${v} ml`, dt] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                Bar,
+                {
+                  dataKey: "amount",
+                  fill: "#f97316",
+                  radius: [4, 4, 0, 0]
+                }
+              )
+            ] }) }) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "text-center py-6 text-gray-400 text-xs", children: "No data for the past 7 days" })
+          ]
+        },
+        dt
+      );
+    }) })
+  ] });
+}
+const EMPTY_ENTRY = () => ({
+  oralIntake: 0,
+  ivFluidType: "",
+  ivFluidAmount: 0,
+  ngFeed: 0,
+  urineOutput: 0,
+  drainOutput: 0,
+  tTubeOutput: 0,
+  vomitus: 0
+});
+function storageKey(doctorEmail, patientId, date) {
+  return `io_chart_${doctorEmail}_${patientId}_${date}`;
+}
+function loadEntries(doctorEmail, patientId, date) {
+  try {
+    const raw = storage.getItem(storageKey(doctorEmail, patientId, date));
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+function saveEntries(doctorEmail, patientId, date, entries) {
+  storage.setItem(
+    storageKey(doctorEmail, patientId, date),
+    JSON.stringify(entries)
+  );
+}
+function IOChart({
+  patientId,
+  doctorEmail,
+  patientWeightKg,
+  canEdit
+}) {
+  const today = format(/* @__PURE__ */ new Date(), "yyyy-MM-dd");
+  const [selectedDate, setSelectedDate] = reactExports.useState(today);
+  const [entries, setEntries] = reactExports.useState(
+    () => loadEntries(doctorEmail, patientId, today)
+  );
+  const [showForm, setShowForm] = reactExports.useState(false);
+  const [editingId, setEditingId] = reactExports.useState(null);
+  const [form, setForm] = reactExports.useState({
+    time: format(/* @__PURE__ */ new Date(), "HH:mm"),
+    ...EMPTY_ENTRY()
+  });
+  function loadForDate(date) {
+    setSelectedDate(date);
+    setEntries(loadEntries(doctorEmail, patientId, date));
+  }
+  function setField(key, val) {
+    setForm((f) => ({ ...f, [key]: val }));
+  }
+  function resetForm() {
+    setForm({ time: format(/* @__PURE__ */ new Date(), "HH:mm"), ...EMPTY_ENTRY() });
+    setEditingId(null);
+    setShowForm(false);
+  }
+  function saveEntry() {
+    let updated;
+    if (editingId) {
+      updated = entries.map(
+        (e) => e.id === editingId ? { ...form, id: editingId } : e
+      );
+    } else {
+      const newEntry = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2),
+        ...form
+      };
+      updated = [...entries, newEntry].sort(
+        (a, b) => a.time.localeCompare(b.time)
+      );
+    }
+    setEntries(updated);
+    saveEntries(doctorEmail, patientId, selectedDate, updated);
+    ue.success(editingId ? "Entry updated" : "I/O entry saved");
+    resetForm();
+  }
+  function deleteEntry(id) {
+    const updated = entries.filter((e) => e.id !== id);
+    setEntries(updated);
+    saveEntries(doctorEmail, patientId, selectedDate, updated);
+    ue.success("Entry removed");
+  }
+  function openEdit(e) {
+    setEditingId(e.id);
+    setForm({ ...e });
+    setShowForm(true);
+  }
+  const totals = reactExports.useMemo(() => {
+    const totalIntake = entries.reduce(
+      (s, e) => s + e.oralIntake + e.ivFluidAmount + e.ngFeed,
+      0
+    );
+    const totalUrine = entries.reduce((s, e) => s + e.urineOutput, 0);
+    const totalOutput = entries.reduce(
+      (s, e) => s + e.urineOutput + e.drainOutput + e.tTubeOutput + e.vomitus,
+      0
+    );
+    const balance = totalIntake - totalOutput;
+    const hoursElapsed = (() => {
+      if (entries.length < 2) return 1;
+      const first = entries[0].time.split(":").map(Number);
+      const last = entries[entries.length - 1].time.split(":").map(Number);
+      const diff = (last[0] * 60 + last[1] - (first[0] * 60 + first[1])) / 60;
+      return diff < 0.5 ? 1 : diff;
+    })();
+    const urineRate = patientWeightKg && patientWeightKg > 0 ? totalUrine / (patientWeightKg * hoursElapsed) : null;
+    return { totalIntake, totalUrine, totalOutput, balance, urineRate };
+  }, [entries, patientWeightKg]);
+  const urineAlertActive = totals.urineRate !== null && totals.urineRate < 0.5;
+  const chartData = reactExports.useMemo(
+    () => entries.map((e) => ({
+      time: e.time,
+      "Urine (ml)": e.urineOutput,
+      "IV Fluid (ml)": e.ivFluidAmount
+    })),
+    [entries]
+  );
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-cyan-50 rounded-xl border border-cyan-200 p-5", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between mb-3 flex-wrap gap-2", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("h3", { className: "font-bold text-cyan-800 flex items-center gap-2 text-base", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(Droplets, { className: "w-5 h-5" }),
+          "Intake–Output Chart"
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "input",
+            {
+              type: "date",
+              value: selectedDate,
+              max: today,
+              onChange: (e) => loadForDate(e.target.value),
+              className: "border border-cyan-300 rounded-lg px-3 py-1.5 text-sm text-cyan-800 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
+            }
+          ),
+          canEdit && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            Button,
+            {
+              size: "sm",
+              className: "bg-cyan-700 hover:bg-cyan-800 text-white gap-1",
+              onClick: () => {
+                setShowForm(!showForm);
+                setEditingId(null);
+                setForm({
+                  time: format(/* @__PURE__ */ new Date(), "HH:mm"),
+                  ...EMPTY_ENTRY()
+                });
+              },
+              "data-ocid": "io_chart.add_entry_button",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(Plus, { className: "w-3.5 h-3.5" }),
+                "Add Entry"
+              ]
+            }
+          )
+        ] })
+      ] }),
+      urineAlertActive && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "div",
+        {
+          className: "mb-3 bg-red-100 border border-red-300 rounded-xl p-3 flex items-start gap-2",
+          "data-ocid": "io_chart.urine_alert",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(TriangleAlert, { className: "w-4 h-4 text-red-600 shrink-0 mt-0.5" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-bold text-red-700", children: "🚨 Low Urine Output Alert" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-xs text-red-600", children: [
+                "U/O = ",
+                totals.urineRate.toFixed(2),
+                " ml/kg/hr (Normal ≥ 0.5 ml/kg/hr)"
+              ] })
+            ] })
+          ]
+        }
+      ),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-3", children: [
+        {
+          label: "Total Intake",
+          value: `${totals.totalIntake} ml`,
+          color: "bg-blue-50 border-blue-200 text-blue-800"
+        },
+        {
+          label: "Total Output",
+          value: `${totals.totalOutput} ml`,
+          color: "bg-orange-50 border-orange-200 text-orange-800"
+        },
+        {
+          label: "Urine Output",
+          value: `${totals.totalUrine} ml`,
+          color: urineAlertActive ? "bg-red-100 border-red-300 text-red-800" : "bg-teal-50 border-teal-200 text-teal-800"
+        },
+        {
+          label: "Net Balance",
+          value: `${totals.balance >= 0 ? "+" : ""}${totals.balance} ml`,
+          color: totals.balance >= 0 ? "bg-green-50 border-green-200 text-green-800" : "bg-red-50 border-red-200 text-red-800"
+        }
+      ].map(({ label, value, color }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "div",
+        {
+          className: `rounded-xl border p-3 text-center ${color}`,
+          "data-ocid": "io_chart.summary_card",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs font-medium opacity-70", children: label }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-lg font-bold", children: value })
+          ]
+        },
+        label
+      )) })
+    ] }),
+    showForm && canEdit && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-white rounded-xl border border-cyan-200 p-5 space-y-4", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("h4", { className: "font-semibold text-cyan-800 text-sm", children: editingId ? "Edit I/O Entry" : "New I/O Entry" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex items-center gap-3", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(Label, { className: "text-xs font-semibold", children: "Time" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "input",
+          {
+            type: "time",
+            value: form.time,
+            onChange: (e) => setField("time", e.target.value),
+            className: "block border border-gray-200 rounded-lg px-3 py-2 text-sm mt-1 font-mono",
+            "data-ocid": "io_chart.time_input"
+          }
+        )
+      ] }) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-4", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-3", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs font-bold text-blue-800 uppercase tracking-wide", children: "Intake" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            NumberField,
+            {
+              label: "Oral Intake (ml)",
+              value: form.oralIntake,
+              onChange: (v) => setField("oralIntake", v),
+              ocid: "io_chart.oral_input"
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(Label, { className: "text-xs", children: "IV Fluid Type" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              Input,
+              {
+                value: form.ivFluidType,
+                onChange: (e) => setField("ivFluidType", e.target.value),
+                placeholder: "e.g. NS, D5W, RL",
+                className: "mt-1 text-sm",
+                "data-ocid": "io_chart.iv_type_input"
+              }
+            )
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            NumberField,
+            {
+              label: "IV Fluid Amount (ml)",
+              value: form.ivFluidAmount,
+              onChange: (v) => setField("ivFluidAmount", v),
+              ocid: "io_chart.iv_amount_input"
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            NumberField,
+            {
+              label: "NG Feed (ml)",
+              value: form.ngFeed,
+              onChange: (v) => setField("ngFeed", v),
+              ocid: "io_chart.ng_input"
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-orange-50 border border-orange-200 rounded-xl p-4 space-y-3", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs font-bold text-orange-800 uppercase tracking-wide", children: "Output" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            NumberField,
+            {
+              label: "Urine Output (ml)",
+              value: form.urineOutput,
+              onChange: (v) => setField("urineOutput", v),
+              ocid: "io_chart.urine_input"
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            NumberField,
+            {
+              label: "Drain Output (ml)",
+              value: form.drainOutput,
+              onChange: (v) => setField("drainOutput", v),
+              ocid: "io_chart.drain_input"
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            NumberField,
+            {
+              label: "T-tube Output (ml)",
+              value: form.tTubeOutput,
+              onChange: (v) => setField("tTubeOutput", v),
+              ocid: "io_chart.ttube_input"
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            NumberField,
+            {
+              label: "Vomitus (ml)",
+              value: form.vomitus,
+              onChange: (v) => setField("vomitus", v),
+              ocid: "io_chart.vomitus_input"
+            }
+          )
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex gap-2", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          Button,
+          {
+            onClick: saveEntry,
+            className: "bg-cyan-700 hover:bg-cyan-800 text-white",
+            "data-ocid": "io_chart.save_button",
+            children: [
+              editingId ? "Update" : "Save",
+              " Entry"
+            ]
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(Button, { variant: "outline", onClick: resetForm, children: "Cancel" })
+      ] })
+    ] }),
+    entries.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "bg-white rounded-xl border border-gray-200 overflow-hidden", children: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "overflow-x-auto", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("table", { className: "w-full text-xs", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("thead", { className: "bg-gray-50", children: /* @__PURE__ */ jsxRuntimeExports.jsx("tr", { children: [
+        "Time",
+        "Oral (ml)",
+        "IV (ml)",
+        "NG (ml)",
+        "Urine (ml)",
+        "Drain (ml)",
+        "T-tube (ml)",
+        "Vomitus (ml)",
+        ""
+      ].map((h) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "th",
+        {
+          className: "px-3 py-2.5 text-left font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap",
+          children: h
+        },
+        h
+      )) }) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("tbody", { children: entries.map((e) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "tr",
+        {
+          className: "border-t border-gray-100 hover:bg-gray-50",
+          "data-ocid": "io_chart.entry_row",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2 font-mono font-semibold text-gray-700", children: e.time }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2 text-blue-700", children: e.oralIntake || "—" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2 text-blue-700", children: e.ivFluidAmount ? `${e.ivFluidAmount}${e.ivFluidType ? ` (${e.ivFluidType})` : ""}` : "—" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2 text-blue-700", children: e.ngFeed || "—" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "td",
+              {
+                className: `px-3 py-2 font-semibold ${e.urineOutput === 0 ? "text-red-500" : "text-teal-700"}`,
+                children: e.urineOutput || "0"
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2 text-orange-700", children: e.drainOutput || "—" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2 text-orange-700", children: e.tTubeOutput || "—" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2 text-orange-700", children: e.vomitus || "—" }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2", children: canEdit && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex gap-1", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => openEdit(e),
+                  className: "text-blue-400 hover:text-blue-700 text-xs px-1.5 py-0.5 rounded border border-blue-200 hover:border-blue-400",
+                  "data-ocid": "io_chart.edit_button",
+                  children: "Edit"
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => deleteEntry(e.id),
+                  className: "text-red-400 hover:text-red-600",
+                  "data-ocid": "io_chart.delete_button",
+                  children: /* @__PURE__ */ jsxRuntimeExports.jsx(Trash2, { className: "w-3.5 h-3.5" })
+                }
+              )
+            ] }) })
+          ]
+        },
+        e.id
+      )) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("tfoot", { className: "bg-gray-50 border-t-2 border-gray-300", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("tr", { children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2 font-bold text-gray-700 text-xs", children: "TOTAL" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2 font-bold text-blue-800", children: entries.reduce((s, e) => s + e.oralIntake, 0) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2 font-bold text-blue-800", children: entries.reduce((s, e) => s + e.ivFluidAmount, 0) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2 font-bold text-blue-800", children: entries.reduce((s, e) => s + e.ngFeed, 0) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2 font-bold text-teal-800", children: totals.totalUrine }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2 font-bold text-orange-800", children: entries.reduce((s, e) => s + e.drainOutput, 0) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2 font-bold text-orange-800", children: entries.reduce((s, e) => s + e.tTubeOutput, 0) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-3 py-2 font-bold text-orange-800", children: entries.reduce((s, e) => s + e.vomitus, 0) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("td", {})
+      ] }) })
+    ] }) }) }),
+    entries.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+      "div",
+      {
+        className: "text-center py-8 bg-white rounded-xl border border-gray-200",
+        "data-ocid": "io_chart.empty_state",
+        children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(Droplets, { className: "w-8 h-8 text-cyan-300 mx-auto mb-2" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-sm text-gray-400", children: [
+            "No I/O entries for ",
+            selectedDate,
+            "."
+          ] }),
+          canEdit && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-gray-400 mt-1", children: 'Click "+ Add Entry" to start tracking.' })
+        ]
+      }
+    ),
+    chartData.length >= 2 && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-white rounded-xl border border-teal-200 shadow-sm p-4", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("h4", { className: "font-semibold text-teal-800 mb-3 text-sm flex items-center gap-2", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(Droplets, { className: "w-4 h-4" }),
+        " Urine Output Trend",
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-normal opacity-60 ml-1", children: "(ml)" })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(ResponsiveContainer, { width: "100%", height: 200, children: /* @__PURE__ */ jsxRuntimeExports.jsxs(LineChart, { data: chartData, children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(CartesianGrid, { strokeDasharray: "3 3", stroke: "#f0f0f0" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(XAxis, { dataKey: "time", tick: { fontSize: 10 } }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          YAxis,
+          {
+            tick: { fontSize: 10 },
+            label: {
+              value: "ml",
+              angle: -90,
+              position: "insideLeft",
+              style: { fontWeight: "bold", fontSize: 10 }
+            }
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(Tooltip, {}),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(Legend, {}),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          Line,
+          {
+            type: "monotone",
+            dataKey: "Urine (ml)",
+            stroke: "#0d9488",
+            strokeWidth: 2,
+            dot: { r: 3 },
+            connectNulls: true
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          Line,
+          {
+            type: "monotone",
+            dataKey: "IV Fluid (ml)",
+            stroke: "#3b82f6",
+            strokeWidth: 2,
+            dot: { r: 3 },
+            connectNulls: true
+          }
+        )
+      ] }) })
+    ] })
+  ] });
+}
+function NumberField({
+  label,
+  value,
+  onChange,
+  ocid
+}) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx(Label, { className: "text-xs", children: label }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      Input,
+      {
+        type: "number",
+        min: 0,
+        value: value === 0 ? "" : value,
+        onChange: (e) => onChange(e.target.value === "" ? 0 : Number(e.target.value)),
+        placeholder: "0",
+        className: "mt-1 text-sm",
+        "data-ocid": ocid
+      }
+    )
+  ] });
+}
+const ROS_SYSTEMS = ["CVS", "Respiratory", "GI", "CNS", "GU"];
+const EXAM_SYSTEMS = ["General", "CVS", "Respiratory", "Abdomen", "CNS"];
+const COMPLAINT_CHIPS = [
+  "Fever",
+  "Pain",
+  "Vomiting",
+  "Cough",
+  "SOB",
+  "Dizziness",
+  "Nausea",
+  "Headache",
+  "Weakness",
+  "Diarrhea"
+];
+const NURSING_CHIPS = [
+  "NPO",
+  "IV access check",
+  "Position change Q2h",
+  "O₂ therapy",
+  "Strict I&O",
+  "Isolation precautions",
+  "Monitor vitals Q4h",
+  "Wound care"
+];
+const QUICK_TEMPLATES = {
+  "Pneumonia Day 1": {
+    chiefComplaintsToday: "Fever, cough with sputum, SOB on exertion",
+    assessmentStatus: "Stable",
+    clinicalTrend: "Stable",
+    assessment: "Pneumonia Day 1 — patient hemodynamically stable. Starting empirical antibiotics. Monitor SpO₂ closely."
+  },
+  "Pneumonia Day 3": {
+    chiefComplaintsToday: "Reducing fever, cough improving",
+    assessmentStatus: "Improving",
+    clinicalTrend: "Improving",
+    assessment: "Pneumonia Day 3 — clinical improvement noted. Continue current antibiotics. Reassess in 48h."
+  },
+  "Post-Op Day 1": {
+    chiefComplaintsToday: "Pain at wound site, minimal nausea",
+    assessmentStatus: "Stable",
+    clinicalTrend: "Stable",
+    assessment: "Post-operative Day 1. Wound intact, vitals stable. Continue IV antibiotics and analgesia."
+  },
+  "Sepsis Protocol": {
+    chiefComplaintsToday: "High fever, rigors, confusion",
+    assessmentStatus: "Worsening",
+    clinicalTrend: "Deteriorating",
+    assessment: "Sepsis protocol initiated. Broad-spectrum antibiotics started. Aggressive fluid resuscitation. ICU consult requested."
+  },
+  "Diabetic Ketoacidosis": {
+    chiefComplaintsToday: "Vomiting, polyuria, altered consciousness",
+    assessmentStatus: "Worsening",
+    clinicalTrend: "Deteriorating",
+    assessment: "Diabetic Ketoacidosis. Insulin infusion started. IV fluids and electrolyte monitoring ongoing."
+  },
+  "Stable Continue": {
+    chiefComplaintsToday: "No new complaints today",
+    assessmentStatus: "Stable",
+    clinicalTrend: "Stable",
+    assessment: "Patient stable and improving. Continue current management plan."
+  }
+};
+function saveNote(doctorEmail, patientId, date, data) {
+  const payload = {
+    id: data.centralNoteId,
+    patient_id: Number(patientId),
+    visit_id: null,
+    note_type: "daily_progress",
+    note_date: date,
+    state: data.state,
+    subjective: JSON.stringify({
+      chiefComplaintsToday: data.chiefComplaintsToday,
+      activeComplaints: data.activeComplaints,
+      rosData: data.rosData
+    }),
+    objective: JSON.stringify({
+      objectiveNotes: data.objectiveNotes,
+      examSystems: data.examSystems
+    }),
+    assessment: data.assessment,
+    plan: JSON.stringify({
+      planItems: data.planItems,
+      nursingInstructions: data.nursingInstructions,
+      dischargeCriteria: data.dischargeCriteria
+    }),
+    additional_notes: data.rejectionReason ?? null
+  };
+  if (data.centralNoteId) {
+    void post("/clinical/notes-update.php", payload).catch(
+      (error) => ue.error(error instanceof Error ? error.message : "Unable to update central clinical note")
+    );
+  } else {
+    void post("/clinical/notes-create.php", payload).then((result) => {
+      data.centralNoteId = result.id;
+    }).catch(
+      (error) => ue.error(error instanceof Error ? error.message : "Unable to save central clinical note")
+    );
+  }
+}
+function freshNote(date) {
+  return {
+    date,
+    state: "none",
+    activeComplaints: [],
+    activeDiagnoses: [],
+    chiefComplaintsToday: "",
+    sleep: "",
+    appetite: "",
+    mobility: "",
+    rosData: ROS_SYSTEMS.map((name) => ({
+      name,
+      reviewedNormal: false,
+      findings: ""
+    })),
+    objectiveNotes: "",
+    examSystems: EXAM_SYSTEMS.map((name) => ({ name, findings: "" })),
+    assessment: "",
+    assessmentStatus: "Stable",
+    clinicalTrend: "Stable",
+    planItems: [],
+    nursingInstructions: [],
+    dischargeCriteria: [],
+    referral: false,
+    carryForwardDismissed: false,
+    versions: []
+  };
+}
+function NoteStateBanner({
+  state,
+  rejectionReason
+}) {
+  if (state === "none") return null;
+  const config = {
+    intern_draft: {
+      bg: "bg-yellow-50 border-yellow-300",
+      text: "text-yellow-800",
+      icon: /* @__PURE__ */ jsxRuntimeExports.jsx(FileText, { className: "w-4 h-4" }),
+      label: "Draft — Awaiting MO Review"
+    },
+    mo_reviewed: {
+      bg: "bg-blue-50 border-blue-300",
+      text: "text-blue-800",
+      icon: /* @__PURE__ */ jsxRuntimeExports.jsx(UserCheck, { className: "w-4 h-4" }),
+      label: "MO Reviewed — Awaiting Consultant Finalization"
+    },
+    finalized: {
+      bg: "bg-green-50 border-green-300",
+      text: "text-green-800",
+      icon: /* @__PURE__ */ jsxRuntimeExports.jsx(CircleCheck, { className: "w-4 h-4" }),
+      label: "FINALIZED — Note Locked"
+    },
+    quick_review: {
+      bg: "bg-green-50 border-green-300",
+      text: "text-green-800",
+      icon: /* @__PURE__ */ jsxRuntimeExports.jsx(CircleCheck, { className: "w-4 h-4" }),
+      label: "Quick Review — Finalized"
+    },
+    none: { bg: "", text: "", icon: null, label: "" }
+  }[state];
+  if (!config.label) return null;
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+    "div",
+    {
+      className: `rounded-xl border px-4 py-3 flex items-center gap-2.5 ${config.bg} ${config.text}`,
+      children: [
+        config.icon,
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex-1", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-bold", children: config.label }),
+          rejectionReason && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-xs mt-0.5", children: [
+            "🔙 Returned by Consultant:",
+            " ",
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: rejectionReason })
+          ] })
+        ] }),
+        state === "finalized" || state === "quick_review" ? /* @__PURE__ */ jsxRuntimeExports.jsx(Lock, { className: "w-4 h-4 opacity-60" }) : null
+      ]
+    }
+  );
+}
+function ReadOnlyOverlay({ message }) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "relative", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+    "div",
+    {
+      className: "absolute inset-0 z-10 rounded-lg bg-muted/50 flex items-center justify-center cursor-not-allowed",
+      onClick: () => ue.info(message),
+      children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 bg-card border border-border rounded-lg px-3 py-1.5 shadow-sm", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(Lock, { className: "w-3.5 h-3.5 text-muted-foreground" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-medium text-muted-foreground", children: message })
+      ] })
+    }
+  ) });
+}
+function VersionHistoryModal({
+  versions,
+  onClose
+}) {
+  return /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-background border border-border rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between px-5 py-4 border-b border-border", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(History, { className: "w-4 h-4 text-primary" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "font-bold", children: "Version History" })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("button", { type: "button", onClick: onClose, children: /* @__PURE__ */ jsxRuntimeExports.jsx(X, { className: "w-5 h-5 text-muted-foreground" }) })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex-1 overflow-y-auto p-5 space-y-3", children: versions.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm text-muted-foreground text-center py-4", children: "No version history yet." }) : versions.map((v) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+      "div",
+      {
+        className: "border border-border rounded-lg p-3",
+        children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 mb-1", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "text-xs font-bold bg-primary/10 text-primary px-1.5 py-0.5 rounded-full", children: [
+              "v",
+              v.version
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-semibold", children: STAFF_ROLE_LABELS[v.authorRole] ?? v.authorRole }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "text-xs text-muted-foreground", children: [
+              "— ",
+              v.authorName
+            ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: format(new Date(v.timestamp), "dd MMM yyyy, HH:mm") }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs mt-1", children: v.summary })
+        ]
+      },
+      v.version
+    )) })
+  ] }) });
+}
+const TAB_CONFIG = [
+  {
+    key: "S",
+    label: "📝 S — Subjective",
+    activeColor: "bg-blue-600",
+    locked: false,
+    lockedFor: []
+  },
+  {
+    key: "O",
+    label: "🔬 O — Objective",
+    activeColor: "bg-teal-600",
+    locked: false,
+    lockedFor: []
+  },
+  {
+    key: "A",
+    label: "📊 A — Assessment",
+    activeColor: "bg-amber-600",
+    locked: true,
+    lockedFor: ["intern_doctor"]
+  },
+  {
+    key: "P",
+    label: "💊 P — Plan",
+    activeColor: "bg-indigo-600",
+    locked: true,
+    lockedFor: ["intern_doctor"]
+  },
+  {
+    key: "all",
+    label: "🗂 All Findings",
+    activeColor: "bg-slate-700",
+    locked: false,
+    lockedFor: []
+  }
+];
+function DailyProgressNote({
+  patientId,
+  doctorEmail,
+  authorName,
+  viewerRole,
+  latestVitals,
+  // prescriptions and admissionDate reserved for future use
+  onNoteStateChange
+}) {
+  useRolePermissions();
+  const today = format(/* @__PURE__ */ new Date(), "yyyy-MM-dd");
+  const yesterday = format(new Date(Date.now() - 864e5), "yyyy-MM-dd");
+  const isIntern = viewerRole === "intern_doctor";
+  const isMO = viewerRole === "medical_officer";
+  const isConsultant = viewerRole === "consultant_doctor" || viewerRole === "doctor" || viewerRole === "admin";
+  const canViewHistory = isConsultant;
+  const [note, setNote] = reactExports.useState(() => {
+    return freshNote(today);
+  });
+  reactExports.useEffect(() => {
+    let active = true;
+    get("/clinical/notes-list.php", {
+      patient_id: Number(patientId),
+      type: "daily_progress",
+      note_date: today
+    }).then((result) => {
+      if (!active) return;
+      const rows = Array.isArray(result) ? result : result.items ?? [];
+      const row = rows[0];
+      if (!row) return;
+      const parse = (value) => {
+        try {
+          return JSON.parse(String(value ?? "{}"));
+        } catch {
+          return {};
+        }
+      };
+      const subjective = parse(row.subjective);
+      const objective = parse(row.objective);
+      const plan = parse(row.plan);
+      setNote((current) => ({
+        ...current,
+        centralNoteId: Number(row.id),
+        state: row.state ?? "none",
+        chiefComplaintsToday: String(subjective.chiefComplaintsToday ?? ""),
+        activeComplaints: Array.isArray(subjective.activeComplaints) ? subjective.activeComplaints : [],
+        rosData: Array.isArray(subjective.rosData) ? subjective.rosData : current.rosData,
+        objectiveNotes: String(objective.objectiveNotes ?? ""),
+        examSystems: Array.isArray(objective.examSystems) ? objective.examSystems : current.examSystems,
+        assessment: String(row.assessment ?? ""),
+        planItems: Array.isArray(plan.planItems) ? plan.planItems : [],
+        nursingInstructions: Array.isArray(plan.nursingInstructions) ? plan.nursingInstructions : [],
+        dischargeCriteria: Array.isArray(plan.dischargeCriteria) ? plan.dischargeCriteria : []
+      }));
+    }).catch(() => {
+    });
+    return () => {
+      active = false;
+    };
+  }, [patientId, today]);
+  const isFinalized = note.state === "finalized" || note.state === "quick_review";
+  const [carriedFrom, setCarriedFrom] = reactExports.useState(null);
+  reactExports.useEffect(() => {
+    return;
+  }, [doctorEmail, patientId, today, yesterday]);
+  const autoSaveRef = reactExports.useRef(null);
+  const noteRef = reactExports.useRef(note);
+  noteRef.current = note;
+  const lastAutoSave = reactExports.useRef(null);
+  reactExports.useEffect(() => {
+    autoSaveRef.current = setInterval(() => {
+      if (!isFinalized) {
+        saveNote(doctorEmail, patientId, today, noteRef.current);
+        const t = (/* @__PURE__ */ new Date()).toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+        lastAutoSave.current = t;
+      }
+    }, 3e4);
+    return () => {
+      if (autoSaveRef.current) clearInterval(autoSaveRef.current);
+    };
+  }, [doctorEmail, patientId, today, isFinalized]);
+  const [activeTab, setActiveTab] = reactExports.useState("S");
+  const [showTemplates, setShowTemplates] = reactExports.useState(false);
+  const [showVersionHistory, setShowVersionHistory] = reactExports.useState(false);
+  const [rejectionReason, setRejectionReason] = reactExports.useState("");
+  const [showRejectModal, setShowRejectModal] = reactExports.useState(false);
+  const [lastAutoSaveTime, setLastAutoSaveTime] = reactExports.useState(null);
+  const [newComplaintText, setNewComplaintText] = reactExports.useState("");
+  const [newDiagText, setNewDiagText] = reactExports.useState("");
+  const [newDiagClass, setNewDiagClass] = reactExports.useState("Primary");
+  const [showPlanForm, setShowPlanForm] = reactExports.useState(false);
+  const [planForm, setPlanForm] = reactExports.useState({
+    category: "drug",
+    description: "",
+    dose: "",
+    frequency: "",
+    duration: "",
+    route: "",
+    urgency: "Routine"
+  });
+  function updateNote(partial) {
+    if (isFinalized) {
+      ue.info("This note is finalized and cannot be edited.");
+      return;
+    }
+    const updated = { ...note, ...partial };
+    setNote(updated);
+    saveNote(doctorEmail, patientId, today, updated);
+  }
+  function addComplaint(text) {
+    const t = (text ?? newComplaintText).trim();
+    if (!t) return;
+    updateNote({
+      activeComplaints: [
+        ...note.activeComplaints,
+        {
+          id: `${Date.now().toString(36)}`,
+          text: t,
+          trend: "= same",
+          resolved: false
+        }
+      ]
+    });
+    setNewComplaintText("");
+  }
+  function removeComplaint(id) {
+    updateNote({
+      activeComplaints: note.activeComplaints.filter((c) => c.id !== id)
+    });
+  }
+  function updateComplaintTrend(id, trend) {
+    updateNote({
+      activeComplaints: note.activeComplaints.map(
+        (c) => c.id === id ? { ...c, trend } : c
+      )
+    });
+  }
+  function toggleComplaintResolved(id) {
+    updateNote({
+      activeComplaints: note.activeComplaints.map(
+        (c) => c.id === id ? { ...c, resolved: !c.resolved } : c
+      )
+    });
+  }
+  function addDiagnosis() {
+    if (!newDiagText.trim()) return;
+    updateNote({
+      activeDiagnoses: [
+        ...note.activeDiagnoses,
+        {
+          id: `${Date.now().toString(36)}`,
+          name: newDiagText.trim(),
+          classification: newDiagClass,
+          status: "active"
+        }
+      ]
+    });
+    setNewDiagText("");
+  }
+  function toggleDiagStatus(id) {
+    updateNote({
+      activeDiagnoses: note.activeDiagnoses.map(
+        (d) => d.id === id ? { ...d, status: d.status === "active" ? "resolved" : "active" } : d
+      )
+    });
+  }
+  function generateAssessment() {
+    const primaryDx = note.activeDiagnoses.find(
+      (d) => d.classification === "Primary" && d.status === "active"
+    );
+    const cc = note.activeComplaints.filter((c) => !c.resolved).map((c) => c.text).join(", ");
+    const vitalsText = latestVitals ? [
+      latestVitals.bloodPressure && `BP ${latestVitals.bloodPressure}`,
+      latestVitals.pulse && `Pulse ${latestVitals.pulse}`,
+      latestVitals.temperature && `Temp ${latestVitals.temperature}°F`,
+      latestVitals.oxygenSaturation && `SpO₂ ${latestVitals.oxygenSaturation}%`
+    ].filter(Boolean).join(", ") : "Vitals not available";
+    const text = [
+      `Patient is ${note.clinicalTrend.toLowerCase()}.`,
+      cc ? `Active complaints: ${cc}.` : "No active complaints.",
+      `Vitals: ${vitalsText}.`,
+      primaryDx ? `Primary diagnosis: ${primaryDx.name}.` : ""
+    ].filter(Boolean).join(" ");
+    updateNote({ assessment: text });
+    ue.success("Assessment generated — review before saving");
+  }
+  function addPlanItem() {
+    if (!planForm.description.trim()) {
+      ue.error("Enter a description");
+      return;
+    }
+    const item = {
+      id: Date.now().toString(36),
+      category: planForm.category,
+      description: planForm.description.trim(),
+      dose: planForm.dose || void 0,
+      frequency: planForm.frequency || void 0,
+      duration: planForm.duration || void 0,
+      route: planForm.route || void 0,
+      urgency: planForm.urgency
+    };
+    updateNote({ planItems: [...note.planItems, item] });
+    setPlanForm({
+      category: "drug",
+      description: "",
+      dose: "",
+      frequency: "",
+      duration: "",
+      route: "",
+      urgency: "Routine"
+    });
+    setShowPlanForm(false);
+  }
+  function removePlanItem(id) {
+    updateNote({ planItems: note.planItems.filter((p) => p.id !== id) });
+  }
+  function toggleNursingInstruction(chip) {
+    const existing = note.nursingInstructions.includes(chip);
+    updateNote({
+      nursingInstructions: existing ? note.nursingInstructions.filter((n) => n !== chip) : [...note.nursingInstructions, chip]
+    });
+  }
+  function pushVersion(newState, summary) {
+    const v = {
+      version: note.versions.length + 1,
+      authorName,
+      authorRole: viewerRole,
+      timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+      state: newState,
+      summary
+    };
+    return [...note.versions, v];
+  }
+  function handleInternSubmit() {
+    if (!note.chiefComplaintsToday.trim() && note.activeComplaints.length === 0) {
+      ue.error("Complete Subjective section before submitting");
+      return;
+    }
+    const versions = pushVersion(
+      "intern_draft",
+      "Intern submitted draft (S+O sections)"
+    );
+    const updated = { ...note, state: "intern_draft", versions };
+    setNote(updated);
+    saveNote(doctorEmail, patientId, today, updated);
+    onNoteStateChange == null ? void 0 : onNoteStateChange("intern_draft");
+    ue.success("✓ Draft submitted to MO for review");
+  }
+  function handleMOSubmit() {
+    if (!note.assessment.trim()) {
+      ue.error("Assessment is required before submitting to Consultant");
+      return;
+    }
+    const versions = pushVersion(
+      "mo_reviewed",
+      "MO reviewed and completed full SOAP note"
+    );
+    const updated = { ...note, state: "mo_reviewed", versions };
+    setNote(updated);
+    saveNote(doctorEmail, patientId, today, updated);
+    onNoteStateChange == null ? void 0 : onNoteStateChange("mo_reviewed");
+    ue.success("✓ Submitted to Consultant for finalization");
+  }
+  function handleConsultantFinalize() {
+    const versions = pushVersion(
+      "finalized",
+      `Finalized by Consultant ${authorName}`
+    );
+    const updated = { ...note, state: "finalized", versions };
+    setNote(updated);
+    saveNote(doctorEmail, patientId, today, updated);
+    onNoteStateChange == null ? void 0 : onNoteStateChange("finalized");
+    ue.success("🔒 Note finalized and locked");
+  }
+  function handleReject() {
+    if (!rejectionReason.trim()) {
+      ue.error("Provide a reason");
+      return;
+    }
+    const versions = pushVersion(
+      "none",
+      `Returned by Consultant: ${rejectionReason}`
+    );
+    const updated = {
+      ...note,
+      state: "none",
+      rejectionReason,
+      versions
+    };
+    setNote(updated);
+    saveNote(doctorEmail, patientId, today, updated);
+    onNoteStateChange == null ? void 0 : onNoteStateChange("none");
+    setShowRejectModal(false);
+    setRejectionReason("");
+    ue.warning("🔙 Note returned to MO");
+  }
+  function handleSave() {
+    if (isFinalized) {
+      ue.info("This note is finalized.");
+      return;
+    }
+    saveNote(doctorEmail, patientId, today, note);
+    const t = (/* @__PURE__ */ new Date()).toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+    setLastAutoSaveTime(t);
+    ue.success("Note saved");
+  }
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      NoteStateBanner,
+      {
+        state: note.state,
+        rejectionReason: note.rejectionReason
+      }
+    ),
+    carriedFrom && !note.carryForwardDismissed && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-blue-50 border border-blue-300 rounded-xl px-4 py-3 flex items-center justify-between", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(ClipboardList, { className: "w-4 h-4 text-blue-600" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-sm text-blue-800", children: [
+          "📋 Carried forward from",
+          " ",
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold", children: carriedFrom }),
+          ". Review and update."
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "button",
+        {
+          type: "button",
+          onClick: () => updateNote({ carryForwardDismissed: true }),
+          className: "text-blue-400 hover:text-blue-700",
+          children: /* @__PURE__ */ jsxRuntimeExports.jsx(X, { className: "w-4 h-4" })
+        }
+      )
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between flex-wrap gap-2", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("h2", { className: "text-base font-bold flex items-center gap-2", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(Stethoscope, { className: "w-5 h-5 text-indigo-600" }),
+          " Daily Progress Note"
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-xs text-muted-foreground mt-0.5", children: [
+          format(/* @__PURE__ */ new Date(), "EEEE, MMMM d, yyyy"),
+          " ·",
+          " ",
+          STAFF_ROLE_LABELS[viewerRole] ?? viewerRole,
+          " ",
+          "— ",
+          authorName,
+          (lastAutoSaveTime ?? lastAutoSave.current) && !isFinalized && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "ml-2 text-green-600", children: [
+            "✓ Draft saved ",
+            lastAutoSaveTime ?? lastAutoSave.current
+          ] })
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 flex-wrap", children: [
+        !isFinalized && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            Button,
+            {
+              size: "sm",
+              variant: "outline",
+              className: "gap-1.5 border-indigo-300 text-indigo-700",
+              onClick: () => setShowTemplates(!showTemplates),
+              "data-ocid": "daily_note.template_button",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(BookDashed, { className: "w-3.5 h-3.5" }),
+                " Templates"
+              ]
+            }
+          ),
+          showTemplates && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "absolute right-0 top-8 z-50 bg-card rounded-xl border border-border shadow-xl w-52", children: Object.keys(QUICK_TEMPLATES).map((name) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "button",
+            {
+              type: "button",
+              className: "w-full text-left px-4 py-3 text-sm hover:bg-indigo-50 hover:text-indigo-800 first:rounded-t-xl last:rounded-b-xl transition-colors",
+              onClick: () => {
+                const tpl = QUICK_TEMPLATES[name];
+                updateNote(tpl);
+                setShowTemplates(false);
+                ue.success(`Template “${name}” applied`);
+              },
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(BookOpen, { className: "w-3.5 h-3.5 inline mr-1.5 opacity-50" }),
+                name
+              ]
+            },
+            name
+          )) })
+        ] }),
+        canViewHistory && note.versions.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          Button,
+          {
+            size: "sm",
+            variant: "outline",
+            className: "gap-1.5",
+            onClick: () => setShowVersionHistory(true),
+            "data-ocid": "daily_note.version_history_button",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(History, { className: "w-3.5 h-3.5" }),
+              " History"
+            ]
+          }
+        ),
+        !isFinalized && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          Button,
+          {
+            size: "sm",
+            onClick: handleSave,
+            className: "gap-1.5",
+            "data-ocid": "daily_note.save_button",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(CircleCheck, { className: "w-3.5 h-3.5" }),
+              " Save"
+            ]
+          }
+        )
+      ] })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex flex-wrap gap-1.5", children: TAB_CONFIG.map((tab) => {
+      const tabLocked = tab.lockedFor.includes(viewerRole);
+      return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "button",
+        {
+          type: "button",
+          onClick: () => setActiveTab(tab.key),
+          className: `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${activeTab === tab.key ? `${tab.activeColor} text-white shadow-sm` : "bg-muted/60 text-muted-foreground hover:bg-muted"}`,
+          "data-ocid": `daily_note.tab.${tab.key}`,
+          children: [
+            tab.label,
+            tabLocked && /* @__PURE__ */ jsxRuntimeExports.jsx(Lock, { className: "w-3 h-3 opacity-60" })
+          ]
+        },
+        tab.key
+      );
+    }) }),
+    activeTab === "S" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-card border border-blue-200 rounded-xl p-5 space-y-4", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("h3", { className: "font-semibold text-blue-800 flex items-center gap-2", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(MessageCircle, { className: "w-4 h-4" }),
+            " Active Complaints"
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              type: "button",
+              onClick: () => updateNote({ sameAsYesterday_S: true }),
+              className: "text-xs text-blue-600 hover:text-blue-800 underline",
+              children: "Same as yesterday"
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex flex-wrap gap-1.5", children: COMPLAINT_CHIPS.map((chip) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => addComplaint(chip),
+            disabled: isFinalized,
+            className: "text-xs bg-blue-50 border border-blue-200 text-blue-700 px-2.5 py-1 rounded-full hover:bg-blue-100 transition-colors disabled:opacity-50",
+            "data-ocid": "daily_note.complaint_chip",
+            children: chip
+          },
+          chip
+        )) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex gap-2", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Input,
+            {
+              value: newComplaintText,
+              onChange: (e) => setNewComplaintText(e.target.value),
+              placeholder: "Custom complaint",
+              onKeyDown: (e) => e.key === "Enter" && addComplaint(),
+              className: "flex-1 text-sm",
+              disabled: isFinalized,
+              "data-ocid": "daily_note.complaint_input"
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Button,
+            {
+              size: "sm",
+              onClick: () => addComplaint(),
+              disabled: isFinalized || !newComplaintText.trim(),
+              className: "gap-1",
+              "data-ocid": "daily_note.add_complaint_button",
+              children: /* @__PURE__ */ jsxRuntimeExports.jsx(Plus, { className: "w-3.5 h-3.5" })
+            }
+          )
+        ] }),
+        note.activeComplaints.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "p",
+          {
+            className: "text-sm text-muted-foreground text-center py-3",
+            "data-ocid": "daily_note.complaints_empty_state",
+            children: "No complaints. Add above or use chips."
+          }
+        ) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "space-y-2", children: note.activeComplaints.map((c) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "div",
+          {
+            className: `flex items-center gap-2 rounded-lg px-3 py-2 border ${c.resolved ? "bg-muted/40 border-border opacity-60" : "bg-blue-50 border-blue-200"}`,
+            "data-ocid": "daily_note.complaint_item",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "span",
+                {
+                  className: `flex-1 text-sm ${c.resolved ? "line-through text-muted-foreground" : ""}`,
+                  children: c.text
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                "select",
+                {
+                  value: c.trend,
+                  onChange: (e) => updateComplaintTrend(
+                    c.id,
+                    e.target.value
+                  ),
+                  className: "text-xs border border-input rounded px-1 py-0.5",
+                  disabled: isFinalized,
+                  children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "↑ improving", children: "↑ improving" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "↓ worsening", children: "↓ worsening" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "= same", children: "= same" })
+                  ]
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => toggleComplaintResolved(c.id),
+                  disabled: isFinalized,
+                  className: `text-xs px-2 py-0.5 rounded-full border font-medium ${c.resolved ? "bg-muted text-muted-foreground" : "bg-green-100 text-green-700 border-green-200"}`,
+                  children: c.resolved ? "Resolved" : "Active"
+                }
+              ),
+              !isFinalized && /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => removeComplaint(c.id),
+                  className: "text-red-400 hover:text-red-600",
+                  children: /* @__PURE__ */ jsxRuntimeExports.jsx(Trash2, { className: "w-3.5 h-3.5" })
+                }
+              )
+            ]
+          },
+          c.id
+        )) })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-card border border-blue-200 rounded-xl p-5 space-y-3", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "font-semibold text-blue-800 text-sm", children: "Patient-reported today" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          Textarea,
+          {
+            value: note.chiefComplaintsToday,
+            onChange: (e) => updateNote({ chiefComplaintsToday: e.target.value }),
+            placeholder: "Patient states: fever since morning, cough worse at night...",
+            rows: 3,
+            className: "border-blue-200 focus-visible:ring-blue-300 text-sm",
+            disabled: isFinalized,
+            "data-ocid": "daily_note.chief_complaints_textarea"
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid grid-cols-3 gap-2", children: ["sleep", "appetite", "mobility"].map((field) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(Label, { className: "text-xs capitalize text-muted-foreground", children: field }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "select",
+            {
+              value: note[field],
+              onChange: (e) => updateNote({
+                [field]: e.target.value
+              }),
+              className: "w-full mt-1 border border-input rounded-lg px-2 py-1.5 text-xs",
+              disabled: isFinalized,
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "", children: "—" }),
+                field === "sleep" && /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("option", { children: "Good" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("option", { children: "Fair" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("option", { children: "Poor" })
+                ] }),
+                field === "appetite" && /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("option", { children: "Normal" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("option", { children: "Reduced" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("option", { children: "Nil" })
+                ] }),
+                field === "mobility" && /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("option", { children: "Ambulant" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("option", { children: "Limited" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("option", { children: "Bedrest" })
+                ] })
+              ]
+            }
+          )
+        ] }, field)) })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-card border border-blue-200 rounded-xl p-5 space-y-3", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "font-semibold text-blue-800 text-sm", children: "System Review" }),
+        note.rosData.map((sys, i) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "div",
+          {
+            className: "border border-border rounded-lg p-3 space-y-2",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-sm font-semibold text-foreground w-24", children: sys.name }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: "flex items-center gap-1.5 text-xs cursor-pointer", children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(
+                    "input",
+                    {
+                      type: "checkbox",
+                      checked: sys.reviewedNormal,
+                      onChange: (e) => updateNote({
+                        rosData: note.rosData.map(
+                          (s, idx) => idx === i ? {
+                            ...s,
+                            reviewedNormal: e.target.checked,
+                            findings: e.target.checked ? "" : s.findings
+                          } : s
+                        )
+                      }),
+                      className: "accent-teal-600",
+                      disabled: isFinalized
+                    }
+                  ),
+                  "Reviewed — Normal"
+                ] })
+              ] }),
+              !sys.reviewedNormal && /* @__PURE__ */ jsxRuntimeExports.jsx(
+                Input,
+                {
+                  value: sys.findings,
+                  onChange: (e) => updateNote({
+                    rosData: note.rosData.map(
+                      (s, idx) => idx === i ? { ...s, findings: e.target.value } : s
+                    )
+                  }),
+                  placeholder: "Abnormal findings...",
+                  className: "text-xs h-8",
+                  disabled: isFinalized
+                }
+              )
+            ]
+          },
+          sys.name
+        ))
+      ] })
+    ] }),
+    activeTab === "O" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-card border border-teal-200 rounded-xl p-4", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("h3", { className: "font-semibold text-teal-800 text-sm mb-3 flex items-center gap-2", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(Activity, { className: "w-4 h-4" }),
+          " Vitals (entered by nurse)"
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-3", children: [
+          {
+            label: "BP",
+            value: latestVitals == null ? void 0 : latestVitals.bloodPressure,
+            unit: "mmHg"
+          },
+          { label: "Pulse", value: latestVitals == null ? void 0 : latestVitals.pulse, unit: "bpm" },
+          {
+            label: "SpO₂",
+            value: latestVitals == null ? void 0 : latestVitals.oxygenSaturation,
+            unit: "%"
+          },
+          { label: "Temp", value: latestVitals == null ? void 0 : latestVitals.temperature, unit: "°F" }
+        ].map(({ label, value, unit }) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "div",
+          {
+            className: "bg-teal-50 rounded-lg px-3 py-2 text-center",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted-foreground", children: label }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "font-bold text-foreground", children: [
+                value ?? "—",
+                " ",
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-normal", children: unit })
+              ] })
+            ]
+          },
+          label
+        )) }),
+        !latestVitals && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-amber-600 mt-2", children: "⚠ No vitals recorded. Nurse should enter vitals." })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-card border border-teal-200 rounded-xl p-4", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "font-semibold text-teal-800 text-sm mb-3", children: "💧 Intake / Output Chart" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          IOChart,
+          {
+            patientId,
+            doctorEmail,
+            canEdit: !isFinalized && !isIntern
+          }
+        )
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-card border border-teal-200 rounded-xl p-4", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "font-semibold text-teal-800 text-sm mb-3", children: "🩺 Drain Monitoring" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          DrainMonitor,
+          {
+            patientId,
+            doctorEmail,
+            canEdit: !isFinalized && !isIntern
+          }
+        )
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-card border border-teal-200 rounded-xl p-4 space-y-3", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "font-semibold text-teal-800 text-sm", children: "Examination Findings" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              type: "button",
+              onClick: () => updateNote({ sameAsYesterday_O: true }),
+              className: "text-xs text-teal-600 hover:text-teal-800 underline",
+              children: "Same as yesterday"
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          SystemicExaminationSection,
+          {
+            systemicExamFindings: Object.fromEntries(
+              (note.examSystems || []).map(
+                (s) => [
+                  s.name.toLowerCase(),
+                  s.findings
+                ]
+              )
+            ),
+            onSystemicExamChange: (system, value) => {
+              const updatedSystems = [...note.examSystems || []];
+              const idx = updatedSystems.findIndex(
+                (s) => s.name.toLowerCase() === system
+              );
+              if (idx >= 0) {
+                updatedSystems[idx] = {
+                  ...updatedSystems[idx],
+                  findings: String(value)
+                };
+              } else {
+                updatedSystems.push({
+                  name: system,
+                  findings: String(value)
+                });
+              }
+              updateNote({ examSystems: updatedSystems });
+            }
+          }
+        ),
+        note.examSystems.map((sys, i) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-1", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(Label, { className: "text-xs font-semibold text-foreground", children: sys.name }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Textarea,
+            {
+              value: sys.findings,
+              onChange: (e) => updateNote({
+                examSystems: note.examSystems.map(
+                  (s, idx) => idx === i ? { ...s, findings: e.target.value } : s
+                )
+              }),
+              placeholder: `${sys.name} findings...`,
+              rows: 2,
+              className: "text-xs border-teal-200 focus-visible:ring-teal-300",
+              disabled: isFinalized,
+              "data-ocid": `daily_note.exam.${sys.name.toLowerCase()}`
+            }
+          )
+        ] }, sys.name))
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-card border border-teal-200 rounded-xl p-4", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(Label, { className: "text-xs font-semibold text-teal-700", children: "Additional Objective Notes" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          Textarea,
+          {
+            value: note.objectiveNotes,
+            onChange: (e) => updateNote({ objectiveNotes: e.target.value }),
+            placeholder: "Any additional objective findings...",
+            rows: 3,
+            className: "mt-1 border-teal-200 focus-visible:ring-teal-300",
+            disabled: isFinalized,
+            "data-ocid": "daily_note.objective_notes"
+          }
+        )
+      ] })
+    ] }),
+    activeTab === "A" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+      isIntern && /* @__PURE__ */ jsxRuntimeExports.jsx(ReadOnlyOverlay, { message: "Intern can view only — MO or Consultant must complete this section" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-card border border-amber-200 rounded-xl p-5 space-y-3", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("h3", { className: "font-semibold text-amber-800 flex items-center gap-2 text-sm", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(Layers, { className: "w-4 h-4" }),
+          " Active Diagnoses"
+        ] }),
+        !isIntern && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex gap-2 flex-wrap", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Input,
+            {
+              value: newDiagText,
+              onChange: (e) => setNewDiagText(e.target.value),
+              placeholder: "Diagnosis name",
+              onKeyDown: (e) => e.key === "Enter" && addDiagnosis(),
+              className: "flex-1 min-w-[160px] text-sm",
+              disabled: isFinalized,
+              "data-ocid": "daily_note.diagnosis_input"
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "select",
+            {
+              value: newDiagClass,
+              onChange: (e) => setNewDiagClass(e.target.value),
+              className: "border border-input rounded-lg px-2 py-2 text-sm",
+              disabled: isFinalized,
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("option", { children: "Primary" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("option", { children: "Secondary" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("option", { children: "Comorbidity" })
+              ]
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            Button,
+            {
+              size: "sm",
+              onClick: addDiagnosis,
+              disabled: isFinalized || !newDiagText.trim(),
+              className: "gap-1 bg-amber-600 hover:bg-amber-700",
+              "data-ocid": "daily_note.add_diagnosis_button",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(Plus, { className: "w-3.5 h-3.5" }),
+                " Add"
+              ]
+            }
+          )
+        ] }),
+        note.activeDiagnoses.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm text-muted-foreground text-center py-3", children: "No diagnoses added." }) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "space-y-2", children: note.activeDiagnoses.map((d) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "div",
+          {
+            className: `flex items-center gap-2 px-3 py-2 rounded-lg border ${d.status === "active" ? "bg-amber-50 border-amber-200" : "bg-muted/40 border-border opacity-60"}`,
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "span",
+                {
+                  className: `flex-1 text-sm font-medium ${d.status === "resolved" ? "line-through text-muted-foreground" : ""}`,
+                  children: d.name
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "span",
+                {
+                  className: `text-[10px] font-bold px-1.5 py-0.5 rounded-full ${d.classification === "Primary" ? "bg-red-100 text-red-700" : d.classification === "Secondary" ? "bg-orange-100 text-orange-700" : "bg-muted text-muted-foreground"}`,
+                  children: d.classification
+                }
+              ),
+              !isFinalized && !isIntern && /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => toggleDiagStatus(d.id),
+                  className: `text-xs px-2 py-0.5 rounded-full border ${d.status === "active" ? "bg-green-100 text-green-700 border-green-200" : "bg-muted text-muted-foreground border-border"}`,
+                  children: d.status === "active" ? "Active" : "Resolved"
+                }
+              )
+            ]
+          },
+          d.id
+        )) })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-card border border-amber-200 rounded-xl p-5 space-y-3", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "font-semibold text-amber-800 text-sm", children: "Clinical Trend" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex gap-2 flex-wrap", children: ["Improving", "Stable", "Deteriorating"].map((t) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "button",
+          {
+            type: "button",
+            onClick: () => !isFinalized && !isIntern && updateNote({
+              clinicalTrend: t,
+              assessmentStatus: t === "Improving" ? "Improving" : t === "Deteriorating" ? "Worsening" : "Stable"
+            }),
+            disabled: isFinalized || isIntern,
+            className: `text-sm px-4 py-2 rounded-lg font-semibold border transition-colors ${note.clinicalTrend === t ? t === "Improving" ? "bg-green-600 text-white border-green-600" : t === "Deteriorating" ? "bg-red-600 text-white border-red-600" : "bg-amber-600 text-white border-amber-600" : "bg-card border-border hover:bg-muted"}`,
+            children: [
+              t === "Improving" ? "✔ " : t === "Deteriorating" ? "⚠ " : "≈ ",
+              t
+            ]
+          },
+          t
+        )) })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-card border border-amber-200 rounded-xl p-5 space-y-3", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "font-semibold text-amber-800 text-sm", children: "Assessment Summary" }),
+          !isFinalized && !isIntern && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            Button,
+            {
+              size: "sm",
+              variant: "outline",
+              className: "gap-1.5 text-xs border-amber-300 text-amber-700",
+              onClick: generateAssessment,
+              "data-ocid": "daily_note.generate_assessment_button",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(RefreshCw, { className: "w-3 h-3" }),
+                " Auto-generate"
+              ]
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "relative", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+          Textarea,
+          {
+            value: note.assessment,
+            onChange: (e) => !isFinalized && !isIntern && updateNote({ assessment: e.target.value }),
+            placeholder: "Clinical assessment narrative...",
+            rows: 4,
+            className: `border-amber-200 focus-visible:ring-amber-300 text-sm ${isIntern ? "pointer-events-none opacity-60" : ""}`,
+            disabled: isFinalized,
+            "data-ocid": "daily_note.assessment_textarea"
+          }
+        ) })
+      ] })
+    ] }),
+    activeTab === "P" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-4", children: [
+      isIntern && /* @__PURE__ */ jsxRuntimeExports.jsx(ReadOnlyOverlay, { message: "Intern can view only — MO or Consultant must complete this section" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-card border border-indigo-200 rounded-xl p-5 space-y-3", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("h3", { className: "font-semibold text-indigo-800 text-sm flex items-center gap-2", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(Pill, { className: "w-4 h-4" }),
+            " Medication Changes & Orders"
+          ] }),
+          !isFinalized && !isIntern && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            Button,
+            {
+              size: "sm",
+              onClick: () => setShowPlanForm(!showPlanForm),
+              className: "gap-1 bg-indigo-600 hover:bg-indigo-700 text-xs",
+              "data-ocid": "daily_note.add_plan_button",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(Plus, { className: "w-3 h-3" }),
+                " Add"
+              ]
+            }
+          )
+        ] }),
+        showPlanForm && !isIntern && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-indigo-50 border border-indigo-200 rounded-xl p-4 space-y-3", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid grid-cols-2 gap-2", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Label, { className: "text-xs", children: "Category" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                "select",
+                {
+                  value: planForm.category,
+                  onChange: (e) => setPlanForm((f) => ({
+                    ...f,
+                    category: e.target.value
+                  })),
+                  className: "w-full mt-1 border border-input rounded-lg px-2 py-1.5 text-sm",
+                  children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "drug", children: "Drug" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "investigation", children: "Investigation" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "procedure", children: "Procedure" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("option", { value: "nursing", children: "Nursing" })
+                  ]
+                }
+              )
+            ] }),
+            planForm.category === "investigation" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Label, { className: "text-xs", children: "Urgency" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                "select",
+                {
+                  value: planForm.urgency,
+                  onChange: (e) => setPlanForm((f) => ({
+                    ...f,
+                    urgency: e.target.value
+                  })),
+                  className: "w-full mt-1 border border-input rounded-lg px-2 py-1.5 text-sm",
+                  children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("option", { children: "Routine" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("option", { children: "Urgent" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("option", { children: "STAT" })
+                  ]
+                }
+              )
+            ] })
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Input,
+            {
+              placeholder: "Description (drug name, test, procedure)",
+              value: planForm.description,
+              onChange: (e) => setPlanForm((f) => ({ ...f, description: e.target.value })),
+              className: "text-sm"
+            }
+          ),
+          planForm.category === "drug" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid grid-cols-2 gap-2", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              Input,
+              {
+                placeholder: "Dose",
+                value: planForm.dose,
+                onChange: (e) => setPlanForm((f) => ({ ...f, dose: e.target.value })),
+                className: "text-sm"
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              Input,
+              {
+                placeholder: "Frequency",
+                value: planForm.frequency,
+                onChange: (e) => setPlanForm((f) => ({
+                  ...f,
+                  frequency: e.target.value
+                })),
+                className: "text-sm"
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              Input,
+              {
+                placeholder: "Duration",
+                value: planForm.duration,
+                onChange: (e) => setPlanForm((f) => ({ ...f, duration: e.target.value })),
+                className: "text-sm"
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              Input,
+              {
+                placeholder: "Route (oral/IV/IM)",
+                value: planForm.route,
+                onChange: (e) => setPlanForm((f) => ({ ...f, route: e.target.value })),
+                className: "text-sm"
+              }
+            )
+          ] }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex gap-2", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              Button,
+              {
+                size: "sm",
+                onClick: addPlanItem,
+                className: "bg-indigo-600 hover:bg-indigo-700",
+                children: "Add to Plan"
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              Button,
+              {
+                size: "sm",
+                variant: "outline",
+                onClick: () => setShowPlanForm(false),
+                children: "Cancel"
+              }
+            )
+          ] })
+        ] }),
+        note.planItems.length === 0 ? /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm text-muted-foreground text-center py-3", children: "No plan items added." }) : /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "space-y-2", children: note.planItems.map((item) => /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "div",
+          {
+            className: `flex items-center gap-2 px-3 py-2 rounded-lg border ${item.category === "drug" ? "bg-indigo-50 border-indigo-200" : item.category === "investigation" ? "bg-purple-50 border-purple-200" : "bg-muted/40 border-border"}`,
+            "data-ocid": "daily_note.plan_item",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex-1 min-w-0", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1.5", children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(
+                    "span",
+                    {
+                      className: `text-[10px] font-bold px-1.5 py-0.5 rounded-full ${item.category === "drug" ? "bg-indigo-100 text-indigo-700" : item.category === "investigation" ? "bg-purple-100 text-purple-700" : "bg-muted text-muted-foreground"}`,
+                      children: item.category.toUpperCase()
+                    }
+                  ),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-sm font-medium truncate", children: item.description }),
+                  item.urgency && item.urgency !== "Routine" && /* @__PURE__ */ jsxRuntimeExports.jsx(
+                    "span",
+                    {
+                      className: `text-[10px] px-1.5 py-0.5 rounded-full font-bold ${item.urgency === "STAT" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`,
+                      children: item.urgency
+                    }
+                  )
+                ] }),
+                item.dose && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-xs text-muted-foreground", children: [
+                  item.dose,
+                  " ",
+                  item.frequency,
+                  " · ",
+                  item.duration,
+                  " ",
+                  item.route ? `· ${item.route}` : ""
+                ] })
+              ] }),
+              !isFinalized && !isIntern && /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => removePlanItem(item.id),
+                  className: "text-red-400 hover:text-red-600",
+                  children: /* @__PURE__ */ jsxRuntimeExports.jsx(Trash2, { className: "w-3.5 h-3.5" })
+                }
+              )
+            ]
+          },
+          item.id
+        )) })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-card border border-indigo-200 rounded-xl p-5 space-y-3", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "font-semibold text-indigo-800 text-sm", children: "Nursing Instructions" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex flex-wrap gap-1.5", children: NURSING_CHIPS.map((chip) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => !isIntern && toggleNursingInstruction(chip),
+            disabled: isFinalized || isIntern,
+            className: `text-xs px-3 py-1.5 rounded-full border transition-colors ${note.nursingInstructions.includes(chip) ? "bg-teal-600 text-white border-teal-600" : "bg-card border-border hover:bg-muted"} disabled:opacity-50`,
+            "data-ocid": "daily_note.nursing_chip",
+            children: chip
+          },
+          chip
+        )) })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-card border border-indigo-200 rounded-xl p-5 space-y-3", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex items-center justify-between", children: /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "font-semibold text-indigo-800 text-sm", children: "Discharge Planning" }) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(Label, { className: "text-xs", children: "Target Discharge Date" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            Input,
+            {
+              type: "date",
+              value: note.targetDischargeDate ?? "",
+              onChange: (e) => !isIntern && updateNote({ targetDischargeDate: e.target.value }),
+              className: "mt-1",
+              disabled: isFinalized || isIntern,
+              "data-ocid": "daily_note.discharge_date"
+            }
+          )
+        ] }) })
+      ] })
+    ] }),
+    activeTab === "all" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-4", children: [
+      [
+        {
+          label: "S — Subjective",
+          content: note.chiefComplaintsToday || note.activeComplaints.filter((c) => !c.resolved).map((c) => c.text).join(", ") || "—",
+          color: "bg-blue-50 border-blue-200 text-blue-900"
+        },
+        {
+          label: "O — Objective",
+          content: note.objectiveNotes || note.examSystems.filter((s) => s.findings).map((s) => `${s.name}: ${s.findings}`).join("\n") || "—",
+          color: "bg-teal-50 border-teal-200 text-teal-900"
+        },
+        {
+          label: "A — Assessment",
+          content: note.assessment || note.activeDiagnoses.filter((d) => d.status === "active").map((d) => d.name).join(", ") || "—",
+          color: "bg-amber-50 border-amber-200 text-amber-900"
+        },
+        {
+          label: "P — Plan",
+          content: note.planItems.map((p) => `${p.category.toUpperCase()}: ${p.description}`).join("\n") || "—",
+          color: "bg-indigo-50 border-indigo-200 text-indigo-900"
+        }
+      ].map(({ label, content, color }) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: `rounded-xl border p-4 ${color}`, children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs font-bold mb-2 opacity-70", children: label }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm whitespace-pre-line", children: content })
+      ] }, label)),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "col-span-full bg-card border border-border rounded-xl p-4", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs font-bold text-muted-foreground mb-2", children: "Clinical Trend" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "span",
+          {
+            className: `text-sm font-bold px-3 py-1 rounded-full ${note.clinicalTrend === "Improving" ? "bg-green-100 text-green-700" : note.clinicalTrend === "Deteriorating" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`,
+            children: note.clinicalTrend
+          }
+        )
+      ] })
+    ] }),
+    !isFinalized && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "pt-2 border-t border-border", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-wrap gap-3", children: [
+      isIntern && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        Button,
+        {
+          onClick: handleInternSubmit,
+          className: "bg-yellow-600 hover:bg-yellow-700 gap-2",
+          "data-ocid": "daily_note.intern_submit_button",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(Send, { className: "w-4 h-4" }),
+            " Submit Draft to MO"
+          ]
+        }
+      ),
+      isMO && /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          Button,
+          {
+            onClick: handleMOSubmit,
+            className: "bg-blue-700 hover:bg-blue-800 gap-2",
+            "data-ocid": "daily_note.mo_submit_button",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(UserCheck, { className: "w-4 h-4" }),
+              " Submit to Consultant"
+            ]
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "self-center text-xs text-muted-foreground", children: "MO can write multiple entries per day (morning/evening/emergency)" })
+      ] }),
+      isConsultant && (note.state === "mo_reviewed" || note.state === "none" || note.state === "intern_draft") && /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          Button,
+          {
+            onClick: handleConsultantFinalize,
+            className: "bg-green-700 hover:bg-green-800 gap-2",
+            "data-ocid": "daily_note.consultant_finalize_button",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Lock, { className: "w-4 h-4" }),
+              " Finalize Note"
+            ]
+          }
+        ),
+        note.state === "mo_reviewed" && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          Button,
+          {
+            variant: "outline",
+            className: "border-red-300 text-red-600 hover:bg-red-50 gap-2",
+            onClick: () => setShowRejectModal(true),
+            "data-ocid": "daily_note.reject_button",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(RotateCcw, { className: "w-4 h-4" }),
+              " Return to MO"
+            ]
+          }
+        )
+      ] })
+    ] }) }),
+    isFinalized && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-wrap gap-2 pt-2 border-t border-border", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        Button,
+        {
+          variant: "outline",
+          size: "sm",
+          className: "gap-1.5",
+          onClick: () => window.print(),
+          "data-ocid": "daily_note.print_button",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(FileText, { className: "w-3.5 h-3.5" }),
+            " Print Note"
+          ]
+        }
+      ),
+      canViewHistory && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        Button,
+        {
+          variant: "outline",
+          size: "sm",
+          className: "gap-1.5",
+          onClick: () => setShowVersionHistory(true),
+          "data-ocid": "daily_note.version_history_button",
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(History, { className: "w-3.5 h-3.5" }),
+            " View Version History"
+          ]
+        }
+      )
+    ] }),
+    showRejectModal && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "bg-background border border-border rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("h3", { className: "font-bold flex items-center gap-2", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(RotateCcw, { className: "w-4 h-4 text-red-500" }),
+        " Return Note to MO"
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(Label, { className: "text-xs", children: "Rejection Reason (required)" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          Textarea,
+          {
+            value: rejectionReason,
+            onChange: (e) => setRejectionReason(e.target.value),
+            placeholder: "Please revise the assessment and plan...",
+            rows: 3,
+            className: "mt-1",
+            "data-ocid": "daily_note.reject_reason_textarea"
+          }
+        )
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex gap-2", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          Button,
+          {
+            onClick: handleReject,
+            className: "flex-1 bg-red-600 hover:bg-red-700",
+            "data-ocid": "daily_note.confirm_reject_button",
+            children: "Return Note"
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          Button,
+          {
+            variant: "outline",
+            onClick: () => setShowRejectModal(false),
+            "data-ocid": "daily_note.cancel_reject_button",
+            children: "Cancel"
+          }
+        )
+      ] })
+    ] }) }),
+    showVersionHistory && /* @__PURE__ */ jsxRuntimeExports.jsx(
+      VersionHistoryModal,
+      {
+        versions: note.versions,
+        onClose: () => setShowVersionHistory(false)
+      }
+    )
+  ] });
+}
+export {
+  DailyProgressNote as D
+};

@@ -9,10 +9,11 @@
 
 require_once __DIR__ . '/../../config_loader.php';
 require_once __DIR__ . '/../../helpers.php';
+require_once __DIR__ . '/../../auth/middleware.php';
 
 handleCors();
 requireMethod('POST');
-requireAdmin();
+$admin = requirePermission('manage_users');
 
 $input = getJsonInput();
 
@@ -28,6 +29,7 @@ $studentId = (int)$input['student_id'];
 
 try {
     $db = Database::getInstance();
+    $db->beginTransaction();
     
     // Check if student exists and is pending
     $stmt = $db->prepare(''
@@ -35,7 +37,7 @@ try {
         . 'u.email, u.full_name as user_full_name '
         . 'FROM classroom_students cs '
         . 'JOIN users u ON cs.user_id = u.id '
-        . 'WHERE cs.id = :student_id AND cs.status = "pending"'
+        .         'WHERE cs.id = :student_id AND cs.status = "pending" FOR UPDATE'
     );
     $stmt->execute([':student_id' => $studentId]);
     $student = $stmt->fetch();
@@ -48,7 +50,7 @@ try {
     $updateStmt = $db->prepare(''
         . 'UPDATE classroom_students SET '
         . 'status = "approved", '
-        . 'approval_date = NOW(), '
+        .         'approval_date = NOW(), '
         . 'rejected_at = NULL, '
         . 'suspended_at = NULL '
         . 'WHERE id = :student_id'
@@ -56,13 +58,10 @@ try {
     $updateStmt->execute([':student_id' => $studentId]);
     
     // Also update the user's registration_status
-    $userUpdate = $db->prepare(''
-        . 'UPDATE users SET '
-        . 'registration_status = "approved", '
-        . 'approved_by = NULL, '
-        . 'approved_at = NOW(), '
-        . 'is_active = 1 '
-        . 'WHERE id = :user_id'
+    $userUpdate = $db->prepare(
+        'UPDATE users SET registration_status="approved", actual_role="student", '
+        . 'approval_status="approved", approved_at=NOW(), is_active=1 '
+        . 'WHERE id=:user_id'
     );
     $userUpdate->execute([':user_id' => $student['user_id']]);
     
@@ -70,8 +69,10 @@ try {
     logAudit($student['user_id'], null, 'approve', 'student', $studentId, null, [
         'action' => 'approve',
         'student_id' => $student['student_id'],
-        'approved_by' => 'admin',
+        'approved_by' => (int) $admin['id'],
+        'approved_by_session_type' => $admin['session_type'] ?? null,
     ]);
+    $db->commit();
     
     successResponse([
         'student_id' => $studentId,
@@ -81,7 +82,10 @@ try {
         'message' => 'Student has been approved and can now access classroom content.',
     ], 'Student approved successfully');
     
-} catch (\Exception $e) {
+} catch (\Throwable $e) {
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
     error_log('Approve student error: ' . $e->getMessage());
     errorResponse('Failed to approve student. Please try again.', 500);
 }

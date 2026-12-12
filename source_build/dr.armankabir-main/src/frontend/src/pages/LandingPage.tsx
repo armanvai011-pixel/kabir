@@ -17,6 +17,7 @@ import MedicalVideoLibrary from "@/components/MedicalVideoLibrary";
 import PrescriptionPDFManager from "@/components/PrescriptionPDFManager";
 import TestimonialsSection from "@/components/TestimonialsSection";
 import HeroPresentation from "@/components/HeroPresentation";
+import PublicNavbar from "@/components/public-navigation/PublicNavbar";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -3064,7 +3065,6 @@ export default function LandingPage({
     error: siteConfigError,
   } = useSiteConfig();
 
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [publishedDoctors, setPublishedDoctors] = useState<DoctorProfile[]>([]);
   const [publishedDoctorsError, setPublishedDoctorsError] = useState("");
@@ -3114,6 +3114,15 @@ export default function LandingPage({
   const [nearMeLoading, setNearMeLoading] = useState(false);
   const [nearestChamberId, setNearestChamberId] = useState<string | null>(null);
   const chamberRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    if (!window.location.hash) return;
+    const id = window.location.hash.slice(1);
+    const timer = window.setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // ── Booking state ─────────────────────────────────────────────────────
   type BookingType = "chamber" | "admitted";
@@ -3244,18 +3253,8 @@ export default function LandingPage({
     }));
   }, [publishedDoctors]);
 
-  const navLinks: Array<{ label: string; id?: string; href?: string }> = [
-    { label: "Home", id: "top" },
-    { label: "Our Clinic", href: "/clinic" },
-    { label: "Classroom", id: "classroom" },
-    { label: "Chamber", id: "chamber" },
-    { label: "Appointments", id: "appointments" },
-    { label: "CV", id: "cv" },
-  ];
-
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-    setMobileMenuOpen(false);
   };
 
   const armanContent = getContent("arman");
@@ -3383,209 +3382,12 @@ export default function LandingPage({
         />
       )}
 
-      {/* ── Sticky Nav ─────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-50 bg-background/95 backdrop-blur border-b border-border shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          {/* Logo */}
-          <button
-            type="button"
-            onClick={() => scrollTo("top")}
-            className="flex items-center gap-2.5 text-left"
-            aria-label="Return to homepage"
-          >
-            <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center">
-              <Stethoscope className="w-5 h-5 text-primary-foreground" />
-            </div>
-            <span className="font-display font-bold text-foreground text-sm sm:text-base leading-tight">
-              Dr. Arman Kabir&apos;s Care
-            </span>
-          </button>
-
-          {/* Desktop nav */}
-          <nav className="hidden md:flex items-center gap-1">
-						{navLinks.map((link) => (
-                <button
-                  type="button"
-                  key={link.id ?? link.href}
-                  onClick={() =>
-                    link.href
-                      ? (window.location.href = link.href)
-                      : link.id && scrollTo(link.id)
-                  }
-                  className="rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  data-ocid={`nav.${link.label.toLowerCase()}.link`}
-                >
-                  {link.label}
-                </button>
-						))}
-          </nav>
-
-          {/* Right side */}
-          <div className="flex items-center gap-2">
-            {/* Emergency Button (desktop) */}
-            <Button
-              size="sm"
-              variant="destructive"
-              className="hidden md:flex gap-1.5 font-semibold"
-              onClick={() => setEmergencyOpen(true)}
-              data-ocid="landing.emergency.button"
-            >
-              <AlertTriangle className="w-4 h-4" />
-              Emergency
-            </Button>
-
-            {/* Admin mode indicator or login */}
-            {isAdmin ? (
-              <div className="hidden sm:flex items-center gap-2">
-                <Badge
-                  variant="outline"
-                  className="gap-1 border-amber-400 text-amber-700 bg-amber-50"
-                >
-                  <ShieldCheck className="w-3 h-3" />
-                  Admin Mode
-                </Badge>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    void adminLogout()
-                      .then(() => toast.success("Admin logged out"))
-                      .catch((error: unknown) =>
-                        toast.error(
-                          error instanceof Error
-                            ? error.message
-                            : "Could not log out admin.",
-                        ),
-                      );
-                  }}
-                  className="text-xs"
-                  data-ocid="landing.admin_logout.button"
-                >
-                  Admin Logout
-                </Button>
-              </div>
-            ) : (
-              <Button
-                size="sm"
-                variant="outline"
-                className="hidden sm:flex gap-2 border-amber-300 text-amber-700 hover:bg-amber-50"
-                onClick={onAdminLoginClick}
-                data-ocid="landing.admin_login.button"
-              >
-                <ShieldCheck className="w-4 h-4" />
-                Admin Login
-              </Button>
-            )}
-
-            <Button
-              onClick={onLoginClick}
-              size="sm"
-              className="hidden sm:flex gap-2"
-              data-ocid="landing.staff_login.button"
-            >
-              <Stethoscope className="w-4 h-4" />
-              Staff Login / Sign Up
-            </Button>
-            <button
-              type="button"
-              className="md:hidden p-2 rounded-lg hover:bg-accent transition-colors"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              data-ocid="landing.menu.toggle"
-            >
-              {mobileMenuOpen ? (
-                <X className="w-5 h-5" />
-              ) : (
-                <Menu className="w-5 h-5" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile menu */}
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className="md:hidden border-t border-border bg-background px-4 pb-3"
-            >
-							{navLinks.map((link) => (
-                  <button
-                    type="button"
-                    key={link.id ?? link.href}
-                    onClick={() =>
-                      link.href
-                        ? (window.location.href = link.href)
-                        : link.id && scrollTo(link.id)
-                    }
-                    className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-accent"
-                  >
-                    {link.label}
-                  </button>
-							))}
-              <Button
-                variant="destructive"
-                size="sm"
-                className="w-full mt-2 gap-2"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setEmergencyOpen(true);
-                }}
-                data-ocid="landing.emergency_mobile.button"
-              >
-                <AlertTriangle className="w-4 h-4" />
-                Emergency Consultation
-              </Button>
-              {isAdmin ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full mt-2 gap-2 border-amber-300 text-amber-700"
-                  onClick={() => {
-                    void adminLogout()
-                      .then(() => toast.success("Admin logged out"))
-                      .catch((error: unknown) =>
-                        toast.error(
-                          error instanceof Error
-                            ? error.message
-                            : "Could not log out admin.",
-                        ),
-                      );
-                    setMobileMenuOpen(false);
-                  }}
-                  data-ocid="landing.admin_logout_mobile.button"
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  Admin Logout
-                </Button>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full mt-2 gap-2 border-amber-300 text-amber-700"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    onAdminLoginClick();
-                  }}
-                  data-ocid="landing.admin_login_mobile.button"
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  Admin Login
-                </Button>
-              )}
-              <Button
-                onClick={onLoginClick}
-                size="sm"
-                className="w-full mt-2 gap-2"
-              >
-                <Stethoscope className="w-4 h-4" />
-                Staff Login / Sign Up
-              </Button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </header>
+      {/* ── Central Public Navigation ───────────────────────────────── */}
+      <PublicNavbar
+        onStaffLogin={onLoginClick}
+        onAdminLogin={onAdminLoginClick}
+        onEmergency={() => setEmergencyOpen(true)}
+      />
 
       {/* ── Hero Section ─────────────────────────────────────────── */}
       <HeroPresentation
@@ -4086,7 +3888,9 @@ export default function LandingPage({
         </div>
       </section>
 
-      <MedicalVideoLibrary onLoginClick={onLoginClick} />
+      <section id="patient-education" className="scroll-mt-20">
+        <MedicalVideoLibrary onLoginClick={onLoginClick} />
+      </section>
       {/* ── Classroom ──────────────────────────────────────────────── */}
       <section
         id="classroom"
@@ -5540,12 +5344,14 @@ export default function LandingPage({
         />
       )}
       {/* ── Footer ──────────────────────────────────────────────────── */}
-			<HomepageFooter
-				onLoginClick={onLoginClick}
-				onAdminLoginClick={onAdminLoginClick}
-				isAdmin={isAdmin}
-				onEmergencyClick={() => setEmergencyOpen(true)}
-			/>
+      <section id="contact-emergency" className="scroll-mt-20">
+        <HomepageFooter
+          onLoginClick={onLoginClick}
+          onAdminLoginClick={onAdminLoginClick}
+          isAdmin={isAdmin}
+          onEmergencyClick={() => setEmergencyOpen(true)}
+        />
+      </section>
 
       {/* Sticky Emergency WhatsApp Button (mobile only) */}
 			<FloatingMedicalCalculator />

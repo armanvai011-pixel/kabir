@@ -73,6 +73,7 @@ const sectionTitles: Record<AdminSection, string> = {
 	settings: "System Settings",
 	administration: "Administration",
 	navigation: "Navigation Management",
+	publicNavigation: "Public Navigation Management",
 };
 
 export function AdminSectionPage({
