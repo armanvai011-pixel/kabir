@@ -1,3 +1,4 @@
+import HeroPresentation from "@/components/HeroPresentation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,19 +10,26 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import type { SiteConfigSaveStatus } from "@/hooks/useSiteConfig";
+import { authService } from "@/services/auth";
+import {
+  normalizeHeroSection,
+  validateHeroSection,
+} from "@/services/heroSchema";
 import type {
   AboutSection,
   EmergencyContact,
-  FooterSection,
   FAQsSection,
+  FooterSection,
   HeroSection,
   SiteConfig,
   SocialLink,
 } from "@/services/landing";
-import type { SiteConfigSaveStatus } from "@/hooks/useSiteConfig";
-import { authService } from "@/services/auth";
-import HeroPresentation from "@/components/HeroPresentation";
-import { get, post } from "@/lib/apiClient";
+import {
+  type HeroSaveResponse,
+  type HeroVersion,
+  heroService,
+} from "@/services/landing";
 import {
   Megaphone,
   MinusCircle,
@@ -32,7 +40,7 @@ import {
   Settings,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -46,38 +54,147 @@ interface Props {
   resetSection: (s: keyof SiteConfig) => Promise<void>;
   saveStatus: SiteConfigSaveStatus;
   allowPasswordChange?: boolean;
+  canManageHero?: boolean;
+  registerHeroFlush?: (flush: (() => Promise<void>) | null) => void;
 }
 
 // ──── Hero Tab ────────────────────────────────────────────────────────────────
 function HeroTab({
   config,
-}: Pick<Props, "config">) {
-  const [h, setH] = useState<HeroSection>(config.heroSection);
+  registerHeroFlush,
+}: Pick<Props, "config" | "registerHeroFlush">) {
+  const [h, setH] = useState<HeroSection>(() => normalizeHeroSection(config.heroSection));
   const [previewMode, setPreviewMode] = useState<"desktop"|"mobile">("desktop");
   const [publishing, setPublishing] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "pending" | "saving" | "saved" | "error">("idle");
+  const [saveError, setSaveError] = useState("");
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [versions, setVersions] = useState<HeroVersion[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [selectedVersion, setSelectedVersion] = useState<HeroVersion | null>(null);
+  const hRef = useRef(h);
+  const revisionRef = useRef(0);
+  const dirtyRef = useRef(false);
+  const saveTimer = useRef<number | null>(null);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  hRef.current = h;
+
   useEffect(() => {
-    void get<{ draft?: HeroSection }>("/frontpage/hero.php", { admin: "1" })
+    void heroService.loadAdmin()
       .then((result) => {
-        if (result.draft) setH(result.draft);
+        const draft = normalizeHeroSection(result.draft);
+        setH(draft);
+        hRef.current = draft;
+        revisionRef.current = draft.revision ?? 0;
       })
-      .catch(() => setH(config.heroSection))
+      .catch((error) => {
+        setSaveState("error");
+        setSaveError(error instanceof Error ? error.message : "Could not load the Hero draft.");
+      })
       .finally(() => setDraftReady(true));
-  }, [config.heroSection]);
-  const updateDraft = (patch: Partial<HeroSection>) =>
-    setH((current) => ({ ...current, ...patch }));
+  }, []);
+
+  const saveLatest = useCallback(() => {
+    const operation = saveQueue.current.then(async () => {
+      const snapshot = hRef.current;
+      const expectedRevision = revisionRef.current;
+      const validationError = validateHeroSection(snapshot);
+      if (validationError) {
+        dirtyRef.current = true;
+        setSaveState("error");
+        setSaveError(validationError);
+        throw new Error(validationError);
+      }
+      setSaveState("saving");
+      try {
+        const result = await heroService.saveDraft(snapshot, expectedRevision);
+        const saved = normalizeHeroSection(result.hero);
+        revisionRef.current = saved.revision ?? expectedRevision + 1;
+        if (hRef.current === snapshot) {
+          dirtyRef.current = false;
+          setSaveState("saved");
+          setLastSavedAt(saved.updated_at ?? new Date().toISOString());
+        } else {
+          setSaveState("pending");
+        }
+        setSaveError("");
+      } catch (error) {
+        dirtyRef.current = true;
+        setSaveState("error");
+        setSaveError(error instanceof Error ? error.message : "Could not save the Hero draft.");
+        throw error;
+      }
+    });
+    saveQueue.current = operation.catch(() => undefined);
+    return operation;
+  }, []);
+
+  const updateDraft = (patch: Partial<HeroSection>) => {
+    setH((current) => {
+      const next = { ...current, ...patch };
+      hRef.current = next;
+      dirtyRef.current = true;
+      setSaveState("pending");
+      setSaveError("");
+      return next;
+    });
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    if (draftReady) {
+      saveTimer.current = window.setTimeout(() => {
+        void saveLatest().catch(() => undefined);
+      }, 600);
+    }
+  };
+
+  const flushPending = useCallback(async () => {
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    if (dirtyRef.current) await saveLatest();
+  }, [saveLatest]);
+
   useEffect(() => {
-    if (!draftReady) return;
-    const timer = window.setTimeout(() => {
-      void post("/frontpage/hero.php?action=save_draft", { hero: h }).catch(() => undefined);
-    }, 600);
-    return () => window.clearTimeout(timer);
-  }, [h, draftReady]);
+    registerHeroFlush?.(flushPending);
+    return () => registerHeroFlush?.(null);
+  }, [flushPending, registerHeroFlush]);
+
+  useEffect(() => {
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!dirtyRef.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, []);
+
+  const runProtectedAction = async (
+    action: () => Promise<HeroSaveResponse>,
+    onSuccess: (result: HeroSaveResponse) => void,
+  ) => {
+    await flushPending();
+    const result = await action();
+    onSuccess(result);
+  };
+
   const publishHero = async () => {
     setPublishing(true);
     try {
-      await post("/frontpage/hero.php?action=publish", { hero: h });
-      setH((current) => ({ ...current, published: true }));
+      await runProtectedAction(
+        () => heroService.publish(revisionRef.current),
+        (result) => {
+          const published = normalizeHeroSection(result.hero);
+          setH(published);
+          hRef.current = published;
+          revisionRef.current = published.revision ?? revisionRef.current;
+          dirtyRef.current = false;
+          setSaveState("saved");
+          setLastSavedAt(published.updated_at ?? new Date().toISOString());
+        },
+      );
       toast.success("Hero published.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not publish Hero.");
@@ -85,15 +202,73 @@ function HeroTab({
       setPublishing(false);
     }
   };
+
+  const loadHistory = async () => {
+    setHistoryLoading(true);
+    try {
+      await flushPending();
+      const result = await heroService.loadHistory();
+      setVersions(result.versions);
+      setHistoryOpen(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not load Hero history.");
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const restoreVersion = async (version: HeroVersion) => {
+    if (!window.confirm(`Restore version ${version.version_number} as a draft? The published Hero will not change.`)) return;
+    try {
+      await runProtectedAction(
+        () => heroService.restore(version.id, revisionRef.current),
+        (result) => {
+          const restored = normalizeHeroSection(result.hero);
+          setH(restored);
+          hRef.current = restored;
+          revisionRef.current = restored.revision ?? revisionRef.current;
+          dirtyRef.current = false;
+          setSaveState("saved");
+          setSelectedVersion(null);
+          setHistoryOpen(false);
+        },
+      );
+      toast.success(`Version ${version.version_number} restored as a draft.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not restore the Hero version.");
+    }
+  };
+
   return (
     <div className="grid gap-5 lg:grid-cols-[390px_minmax(0,1fr)]">
       <div className="max-h-[70vh] space-y-5 overflow-y-auto pr-1">
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => void publishHero()} disabled={publishing}>{publishing ? "Publishing…" : "Publish"}</Button>
-          <Button size="sm" variant="outline" onClick={() => void post("/frontpage/hero.php?action=save_draft", { hero: h }).then(() => toast.success("Hero draft saved")).catch((error) => toast.error(error instanceof Error ? error.message : "Could not save draft"))}>Save Draft</Button>
-          <Button size="sm" variant="outline" onClick={() => void post("/frontpage/hero.php?action=unpublish", {}).then(() => { setH((current) => ({ ...current, published: false })); toast.success("Hero unpublished"); }).catch((error) => toast.error(error instanceof Error ? error.message : "Could not unpublish"))}>Unpublish</Button>
-          <Button size="sm" variant="ghost" onClick={() => { if (window.confirm("Reset Hero to default?")) { void post("/frontpage/hero.php?action=reset", {}).then((result: unknown) => { const response = result as { hero?: HeroSection }; if (response.hero) setH(response.hero); toast.success("Hero reset"); }).catch(() => toast.error("Reset failed")); } }}><RotateCcw className="mr-1 size-3" />Reset</Button>
+          <Button size="sm" variant="outline" disabled={!draftReady || saveState === "saving"} onClick={() => void saveLatest().then(() => toast.success("Hero draft saved")).catch(() => undefined)}>Save Draft</Button>
+          <Button size="sm" variant="outline" disabled={publishing} onClick={() => void runProtectedAction(() => heroService.unpublish(revisionRef.current), () => undefined).then(() => toast.success("Hero unpublished")).catch((error) => toast.error(error instanceof Error ? error.message : "Could not unpublish"))}>Unpublish</Button>
+          <Button size="sm" variant="ghost" onClick={() => {
+            if (!window.confirm("Reset the draft to system defaults? Published content will not change.")) return;
+            void runProtectedAction(() => heroService.resetDraft(revisionRef.current), (result) => {
+              const reset = normalizeHeroSection(result.hero);
+              setH(reset);
+              hRef.current = reset;
+              revisionRef.current = reset.revision ?? revisionRef.current;
+              dirtyRef.current = false;
+            }).then(() => toast.success("Hero draft reset")).catch((error) => toast.error(error instanceof Error ? error.message : "Reset failed"));
+          }}><RotateCcw className="mr-1 size-3" />Reset Draft</Button>
+          <Button size="sm" variant="outline" disabled={historyLoading} onClick={() => void loadHistory()}>{historyLoading ? "Loading…" : "Version History"}</Button>
         </div>
+        <output aria-live="polite" className="block rounded-lg border px-3 py-2 text-xs">
+          {saveState === "pending" && "Unsaved changes"}
+          {saveState === "saving" && "Saving…"}
+          {saveState === "saved" && `Saved${lastSavedAt ? ` at ${new Date(lastSavedAt).toLocaleTimeString()}` : ""}`}
+          {saveState === "error" && (
+            <span className="text-destructive">
+              Save failed: {saveError}{" "}
+              <button type="button" className="font-semibold underline" onClick={() => void saveLatest().catch(() => undefined)}>Retry</button>
+            </span>
+          )}
+        </output>
         <div className="space-y-1.5">
           <Label>Hero language</Label>
           <select className="h-10 w-full rounded-md border px-3 text-sm" value={h.language ?? "en"} onChange={(e)=>updateDraft({language:e.target.value as "en"|"bn"})}>
@@ -107,6 +282,10 @@ function HeroTab({
         <div className="grid grid-cols-2 gap-3">
           <div><Label>Intro badge (English)</Label><Input value={h.introBadgeEn ?? ""} onChange={(e)=>updateDraft({introBadgeEn:e.target.value})}/></div>
           <div><Label>Intro badge (Bangla)</Label><Input lang="bn" value={h.introBadgeBn ?? ""} onChange={(e)=>updateDraft({introBadgeBn:e.target.value})}/></div>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div><Label>Appointment destination</Label><Input value={h.cta1Destination ?? "#appointments"} onChange={(e)=>updateDraft({cta1Destination:e.target.value})}/></div>
+          <div><Label>Emergency destination</Label><Input value={h.cta2Destination ?? "#emergency"} onChange={(e)=>updateDraft({cta2Destination:e.target.value})}/></div>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div><Label>Main heading (English)</Label><Textarea rows={2} value={h.taglineEn} onChange={(e)=>updateDraft({taglineEn:e.target.value})}/></div>
@@ -155,6 +334,32 @@ function HeroTab({
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">Live preview</p><div className="flex gap-2"><Button size="sm" variant={previewMode==="desktop"?"default":"outline"} onClick={()=>setPreviewMode("desktop")}>Desktop</Button><Button size="sm" variant={previewMode==="mobile"?"default":"outline"} onClick={()=>setPreviewMode("mobile")}>Mobile</Button></div></div>
         <div className={previewMode==="mobile"?"mx-auto max-w-[390px] overflow-hidden rounded-xl border shadow-lg":"w-full overflow-hidden rounded-xl border shadow-lg"}><HeroPresentation hero={h} preview language={h.language ?? "en"} /></div>
       </div>
+      {historyOpen && (
+        <div className="lg:col-span-2 space-y-3 rounded-xl border p-4">
+          <div className="flex items-center justify-between">
+            <p className="font-semibold">Version history</p>
+            <Button size="sm" variant="ghost" onClick={() => { setHistoryOpen(false); setSelectedVersion(null); }}>Close</Button>
+          </div>
+          <div className="grid gap-3 md:grid-cols-[260px_1fr]">
+            <div className="max-h-72 space-y-2 overflow-y-auto">
+              {versions.map((version) => (
+                <button type="button" key={version.id} className="w-full rounded-lg border p-3 text-left text-xs hover:bg-muted" onClick={() => setSelectedVersion(version)}>
+                  <strong>Version {version.version_number}</strong>
+                  <span className="block text-muted-foreground">{version.created_at} · {version.created_actor.name ?? version.created_actor.role}</span>
+                  <span className="block">{version.change_description ?? "Published Hero"}</span>
+                </button>
+              ))}
+              {versions.length === 0 && <p className="text-sm text-muted-foreground">No published versions yet.</p>}
+            </div>
+            {selectedVersion?.hero ? (
+              <div className="space-y-3">
+                <div className="overflow-hidden rounded-lg border"><HeroPresentation hero={selectedVersion.hero} preview language={selectedVersion.hero.language ?? "en"} /></div>
+                <Button size="sm" onClick={() => void restoreVersion(selectedVersion)}>Restore as draft</Button>
+              </div>
+            ) : <p className="text-sm text-muted-foreground">Select a version to preview it.</p>}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1016,6 +1221,34 @@ function AdminPasswordTab() {
 // ──── Main Panel ──────────────────────────────────────────────────────────────
 export default function AdminFrontPagePanel(props: Props) {
   const [open, setOpen] = useState(false);
+  const canManageHero = props.canManageHero !== false;
+  const [activeTab, setActiveTab] = useState(canManageHero ? "hero" : "emergency");
+  const heroFlushRef = useRef<(() => Promise<void>) | null>(null);
+  const registerHeroFlush = useCallback((flush: (() => Promise<void>) | null) => {
+    heroFlushRef.current = flush;
+  }, []);
+
+  const changeTab = async (nextTab: string) => {
+    if (nextTab === activeTab) return;
+    try {
+      await heroFlushRef.current?.();
+      setActiveTab(nextTab);
+    } catch {
+      toast.error("Hero changes could not be saved. Retry or keep editing before leaving.");
+    }
+  };
+
+  const changeOpen = async (nextOpen: boolean) => {
+    if (!nextOpen) {
+      try {
+        await heroFlushRef.current?.();
+      } catch {
+        toast.error("Hero changes could not be saved. The editor remains open.");
+        return;
+      }
+    }
+    setOpen(nextOpen);
+  };
 
   return (
     <>
@@ -1031,7 +1264,7 @@ export default function AdminFrontPagePanel(props: Props) {
         <span className="hidden sm:inline">Edit Front Page</span>
       </button>
 
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={open} onOpenChange={(nextOpen) => void changeOpen(nextOpen)}>
         <SheetContent
           side="left"
           className="w-full sm:w-[420px] overflow-y-auto"
@@ -1043,7 +1276,7 @@ export default function AdminFrontPagePanel(props: Props) {
               Edit Front Page
             </SheetTitle>
           </SheetHeader>
-          <p className="mb-3 min-h-5 text-xs text-muted-foreground" role="status" aria-live="polite">
+          <output className="mb-3 block min-h-5 text-xs text-muted-foreground" aria-live="polite">
             {props.saveStatus === "pending" || props.saveStatus === "saving"
               ? "Saving changes..."
               : props.saveStatus === "saved"
@@ -1051,13 +1284,15 @@ export default function AdminFrontPagePanel(props: Props) {
                 : props.saveStatus === "error"
                   ? "Changes were not saved. Edit again to retry."
                   : ""}
-          </p>
+          </output>
 
-          <Tabs defaultValue="hero" className="space-y-4">
+          <Tabs value={activeTab} onValueChange={(value) => void changeTab(value)} className="space-y-4">
             <TabsList className="grid grid-cols-2 w-full">
-              <TabsTrigger value="hero" data-ocid="admin_panel.hero.tab">
-                Hero
-              </TabsTrigger>
+              {canManageHero && (
+                <TabsTrigger value="hero" data-ocid="admin_panel.hero.tab">
+                  Hero
+                </TabsTrigger>
+              )}
               <TabsTrigger
                 value="emergency"
                 data-ocid="admin_panel.emergency.tab"
@@ -1088,9 +1323,11 @@ export default function AdminFrontPagePanel(props: Props) {
               )}
             </TabsList>
 
-            <TabsContent value="hero">
-              <HeroTab config={props.config} />
-            </TabsContent>
+            {canManageHero && (
+              <TabsContent value="hero" forceMount>
+                <HeroTab config={props.config} registerHeroFlush={registerHeroFlush} />
+              </TabsContent>
+            )}
             <TabsContent value="emergency">
               <EmergencyTab
                 config={props.config}

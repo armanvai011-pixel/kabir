@@ -1,14 +1,22 @@
+import AboutContentAdmin from "@/components/AboutContentAdmin";
 import AdminFrontPagePanel from "@/components/AdminFrontPagePanel";
 import AdminVideoLibrary from "@/components/AdminVideoLibrary";
-import AboutContentAdmin from "@/components/AboutContentAdmin";
 import ClinicPageAdmin from "@/components/ClinicPageAdmin";
 import GallerySection from "@/components/GallerySection";
 import TestimonialsSection from "@/components/TestimonialsSection";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { useSiteConfig } from "@/hooks/useSiteConfig";
 import { Globe2, Images, MessageSquareQuote, Video } from "lucide-react";
 
 export default function ContentAdminDashboard() {
+	const { admin } = useAdminAuth();
+	const canManageHero = [
+		"super_admin",
+		"system_admin",
+		"admin",
+		"administrator",
+	].includes(admin?.role ?? "");
 	const {
 		config,
 		updateHero,
@@ -79,6 +87,7 @@ export default function ContentAdminDashboard() {
 					resetSection={resetSection}
 					saveStatus={saveStatus}
 					allowPasswordChange={false}
+					canManageHero={canManageHero}
 				/>
 			</section>
 

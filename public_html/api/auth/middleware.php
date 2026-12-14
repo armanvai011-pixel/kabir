@@ -351,6 +351,7 @@ function hasPermission(array $user, string $permission): bool {
             'view_all_finances', 'manage_beds', 'view_audit_logs',
             'export_data', 'delete_data', 'manage_patient_accounts',
             'manage_patient_records', 'manage_homepage_content',
+            'manage_hero_section',
             'create_referral',
             'create_visit', 'edit_visit', 'record_vitals',
             'order_investigations', 'view_results', 'view_prescriptions',

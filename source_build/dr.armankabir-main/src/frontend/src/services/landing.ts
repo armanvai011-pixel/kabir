@@ -90,6 +90,9 @@ export interface HeroSection {
   cta2LabelBn: string;
   cta1Destination?: string;
   cta2Destination?: string;
+  schema_version?: number;
+  revision?: number;
+  updated_at?: string;
   backgroundType?: "gradient"|"image"|"image_gradient";
   primaryColor?: string;
   secondaryColor?: string;
@@ -104,6 +107,48 @@ export interface HeroSection {
   headlineColor?: string;
   trustBadgesVisible?: boolean;
   published?: boolean;
+}
+
+export interface HeroActor {
+  type: string;
+  id: number;
+  role: string;
+  name: string | null;
+}
+
+export interface HeroVersion {
+  id: number;
+  version_number: number;
+  status: string;
+  change_description: string | null;
+  source_revision: number;
+  created_at: string;
+  created_actor: HeroActor;
+  published_at: string | null;
+  published_actor: HeroActor | null;
+  hero: HeroSection | null;
+}
+
+export interface HeroAdminResponse {
+  published: HeroSection;
+  draft: HeroSection;
+  versions: HeroVersion[];
+}
+
+export interface HeroSaveResponse {
+  hero: HeroSection;
+  version?: { id: number; version_number: number };
+  restored_version?: number;
+}
+
+export interface HeroHistoryResponse {
+  versions: HeroVersion[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    total_pages: number;
+  };
 }
 
 export interface AboutSection {
@@ -214,5 +259,51 @@ export const landingService = {
         ...(doctorContentOverrides !== undefined ? { doctorContentOverrides } : {}),
       }),
     );
+  },
+};
+
+export const heroService = {
+  loadAdmin(): Promise<HeroAdminResponse> {
+    return get<HeroAdminResponse>('/frontpage/hero.php', { admin: '1' });
+  },
+
+  loadHistory(page = 1, limit = 20): Promise<HeroHistoryResponse> {
+    return get<HeroHistoryResponse>('/frontpage/hero.php', {
+      history: '1',
+      page,
+      limit,
+    });
+  },
+
+  saveDraft(hero: HeroSection, expectedRevision: number): Promise<HeroSaveResponse> {
+    return post<HeroSaveResponse>('/frontpage/hero.php?action=save_draft', {
+      hero,
+      expected_revision: expectedRevision,
+    });
+  },
+
+  publish(expectedRevision: number): Promise<HeroSaveResponse> {
+    return post<HeroSaveResponse>('/frontpage/hero.php?action=publish', {
+      expected_revision: expectedRevision,
+    });
+  },
+
+  unpublish(expectedRevision: number): Promise<HeroSaveResponse> {
+    return post<HeroSaveResponse>('/frontpage/hero.php?action=unpublish', {
+      expected_revision: expectedRevision,
+    });
+  },
+
+  resetDraft(expectedRevision: number): Promise<HeroSaveResponse> {
+    return post<HeroSaveResponse>('/frontpage/hero.php?action=reset_draft', {
+      expected_revision: expectedRevision,
+    });
+  },
+
+  restore(versionId: number, expectedRevision: number): Promise<HeroSaveResponse> {
+    return post<HeroSaveResponse>('/frontpage/hero.php?action=restore', {
+      version_id: versionId,
+      expected_revision: expectedRevision,
+    });
   },
 };

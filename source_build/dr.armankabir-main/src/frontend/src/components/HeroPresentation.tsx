@@ -1,3 +1,4 @@
+import { isSafeHeroDestination } from "@/services/heroSchema";
 import type { HeroSection } from "@/services/landing";
 import {
 	CalendarDays,
@@ -178,6 +179,10 @@ export default function HeroPresentation({
 	if (!preview && hero.published === false) return null;
 
 	const isBangla = language === "bn";
+	const appointmentDestination =
+		hero.cta1Destination && isSafeHeroDestination(hero.cta1Destination)
+			? hero.cta1Destination
+			: "#appointments";
 	const copy = {
 		badge:
 			(isBangla ? hero.introBadgeBn : hero.introBadgeEn) ||
@@ -280,12 +285,17 @@ export default function HeroPresentation({
 							{copy.description}
 						</p>
 						<div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
-							<button
-								type="button"
-								onClick={() => {
-									if (!preview) {
+							<a
+								href={preview ? undefined : appointmentDestination}
+								onClick={(event) => {
+									if (preview) {
+										event.preventDefault();
+										return;
+									}
+									if (appointmentDestination.startsWith("#")) {
+										event.preventDefault();
 										document
-											.querySelector("#appointments")
+											.querySelector(appointmentDestination)
 											?.scrollIntoView({ behavior: "smooth" });
 									}
 								}}
@@ -294,7 +304,7 @@ export default function HeroPresentation({
 							>
 								<CalendarDays className="h-5 w-5" />
 								{copy.appointment}
-							</button>
+							</a>
 							<button
 								type="button"
 								onClick={preview ? undefined : onEmergency}

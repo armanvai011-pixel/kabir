@@ -205,7 +205,7 @@ try {
     $permissions = [
         'view_admins'=>'System','create_admin'=>'System','edit_admin'=>'System','manage_roles'=>'System','manage_permissions'=>'System',
         'manage_users'=>'System','manage_settings'=>'System','manage_navigation'=>'System','view_audit_logs'=>'System','manage_sessions'=>'System',
-        'manage_homepage_content'=>'Website','publish_homepage_content'=>'Website','manage_announcements'=>'Website',
+        'manage_homepage_content'=>'Website','manage_hero_section'=>'Website','publish_homepage_content'=>'Website','manage_announcements'=>'Website',
         'manage_testimonials'=>'Website','manage_gallery'=>'Website','view_doctors'=>'Doctor','create_doctor'=>'Doctor',
         'edit_doctor'=>'Doctor','publish_doctor'=>'Doctor','archive_doctor'=>'Doctor','manage_doctor_cv'=>'Doctor',
         'view_appointments'=>'Appointments','create_appointment'=>'Appointments','confirm_appointment'=>'Appointments',
@@ -261,7 +261,7 @@ try {
 
     $assignments = [
         'super_admin' => array_values(array_diff(array_keys($permissions), ['manage_announcements'])),
-        'system_admin' => ['view_admins','create_admin','edit_admin','manage_users','manage_settings','manage_navigation','view_audit_logs','manage_sessions','view_staff','create_staff','edit_staff','deactivate_staff','manage_announcements'],
+        'system_admin' => ['view_admins','create_admin','edit_admin','manage_users','manage_settings','manage_navigation','view_audit_logs','manage_sessions','view_staff','create_staff','edit_staff','deactivate_staff','manage_announcements','manage_hero_section'],
         'content_admin' => ['manage_homepage_content','publish_homepage_content','manage_testimonials','manage_gallery','view_doctors','create_doctor','edit_doctor','publish_doctor','manage_doctor_cv'],
         'appointment_admin' => ['view_appointments','create_appointment','confirm_appointment','reschedule_appointment','cancel_appointment','manage_appointment_schedule','view_patients'],
         'finance_admin' => ['view_finance','manage_payments','issue_refunds','view_financial_reports','view_appointments'],

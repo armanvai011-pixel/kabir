@@ -1943,6 +1943,7 @@ function AppRoot() {
     isInitializing,
   } = useEmailAuth();
   const {
+    admin,
     adminLogin,
     isAdmin: isContentAdmin,
     adminLogout: adminLogoutFn,
@@ -2488,6 +2489,9 @@ function AppRoot() {
             onLoginClick={() => { window.location.href = "/login"; }}
             onAdminLoginClick={() => { window.location.href = "/login?portal=admin"; }}
             isAdmin={isContentAdmin}
+            canManageHero={["super_admin", "system_admin", "admin", "administrator"].includes(
+              admin?.role ?? "",
+            )}
             adminLogout={adminLogoutFn}
           />
           <Toaster position="top-right" richColors />

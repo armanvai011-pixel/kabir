@@ -247,7 +247,14 @@ function loadFrontPageContent(PDO $db): array
     ];
 }
 
-function saveFrontPageSetting(PDO $db, string $key, array $value, ?int $userId): void
+function saveFrontPageSetting(
+    PDO $db,
+    string $key,
+    array $value,
+    ?int $userId,
+    ?string $actorType = null,
+    ?int $actorId = null
+): void
 {
     $encoded = json_encode(
         $value,
@@ -256,13 +263,17 @@ function saveFrontPageSetting(PDO $db, string $key, array $value, ?int $userId):
 
     $stmt = $db->prepare(
         'INSERT INTO site_settings
-            (setting_key, setting_value, setting_group, description, updated_by, updated_at)
+            (setting_key, setting_value, setting_group, description, updated_by,
+             updated_by_actor_type, updated_by_actor_id, updated_at)
          VALUES
-            (:key, :value, \'frontpage\', :description, :user_id, NOW())
+            (:key, :value, \'frontpage\', :description, :user_id,
+             :actor_type, :actor_id, NOW())
          ON DUPLICATE KEY UPDATE
             setting_value = VALUES(setting_value),
             setting_group = VALUES(setting_group),
             updated_by = VALUES(updated_by),
+            updated_by_actor_type = COALESCE(VALUES(updated_by_actor_type), updated_by_actor_type),
+            updated_by_actor_id = COALESCE(VALUES(updated_by_actor_id), updated_by_actor_id),
             updated_at = NOW()'
     );
     $stmt->execute([
@@ -274,6 +285,8 @@ function saveFrontPageSetting(PDO $db, string $key, array $value, ?int $userId):
             default => 'Front-page migration status',
         },
         ':user_id' => $userId,
+        ':actor_type' => $actorType,
+        ':actor_id' => $actorId,
     ]);
 }
 

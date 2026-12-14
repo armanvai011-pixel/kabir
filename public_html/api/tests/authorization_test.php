@@ -43,6 +43,7 @@ if (!function_exists('hasPermission')) {
                 'view_all_finances', 'manage_beds', 'view_audit_logs',
                 'export_data', 'delete_data', 'manage_patient_accounts',
                 'manage_patient_records', 'manage_homepage_content',
+                'manage_hero_section',
             ],
             'admin_content' => ['manage_homepage_content'],
             'medical_officer' => [
@@ -117,9 +118,11 @@ check(isSessionRoleConsistent($rbacAdmin), 'RBAC administrator role is accepted 
 check(!isSessionRoleConsistent(['role' => 'admin_content', 'session_type' => 'user']), 'Content Admin cannot impersonate a system user.');
 check(!isSessionRoleConsistent(['role' => 'admin', 'session_type' => 'admin_content']), 'System Admin cannot use a Content Admin session.');
 check(hasPermission($contentAdmin, 'manage_homepage_content'), 'Content Admin retains approved website content permission.');
+check(!hasPermission($contentAdmin, 'manage_hero_section'), 'Content Admin cannot manage the Hero section.');
 check(!hasPermission($contentAdmin, 'manage_settings'), 'Content Admin cannot manage system settings.');
 check(!hasPermission($contentAdmin, 'view_all_patients'), 'Content Admin cannot view patient records.');
 check(hasPermission($systemAdmin, 'manage_settings'), 'Full System Admin retains system settings permission.');
+check(hasPermission($systemAdmin, 'manage_hero_section'), 'Full System Admin can manage the Hero section.');
 check(hasPermission($clinicalUser, 'view_assigned_patients'), 'Clinical role retains assigned-patient access.');
 check(!hasPermission($clinicalUser, 'manage_users'), 'Clinical role is not granted staff administration.');
 

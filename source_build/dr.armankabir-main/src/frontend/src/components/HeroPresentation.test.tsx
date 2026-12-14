@@ -30,6 +30,8 @@ const hero = {
 	service2LabelBn: "রোগীকেন্দ্রিক পদ্ধতি",
 	service3LabelEn: "Easy appointments",
 	service3LabelBn: "সহজ অ্যাপয়েন্টমেন্ট",
+	cta1Destination: "#appointments",
+	cta2Destination: "#emergency",
 	published: true,
 };
 
@@ -64,5 +66,35 @@ describe("HeroPresentation", () => {
 		).toBeTruthy();
 		screen.getByRole("button", { name: "Emergency Contact" }).click();
 		expect(onEmergency).toHaveBeenCalledOnce();
+	});
+
+	it("uses the configured safe appointment destination", () => {
+		render(
+			<HeroPresentation
+				hero={{ ...hero, cta1Destination: "/appointments" }}
+				language="en"
+			/>,
+		);
+
+		expect(
+			screen
+				.getByRole("link", { name: "Book Appointment" })
+				.getAttribute("href"),
+		).toBe("/appointments");
+	});
+
+	it("falls back from an unsafe appointment destination", () => {
+		render(
+			<HeroPresentation
+				hero={{ ...hero, cta1Destination: "javascript:alert(1)" }}
+				language="en"
+			/>,
+		);
+
+		expect(
+			screen
+				.getByRole("link", { name: "Book Appointment" })
+				.getAttribute("href"),
+		).toBe("#appointments");
 	});
 });

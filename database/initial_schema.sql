@@ -469,14 +469,43 @@ CREATE TABLE IF NOT EXISTS hero_section_versions (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   version_number INT UNSIGNED NOT NULL,
   hero_data JSON NOT NULL,
-  status VARCHAR(20) NOT NULL DEFAULT 'draft',
+  status VARCHAR(20) NOT NULL DEFAULT 'published',
+  change_description VARCHAR(500) NULL,
+  source_revision INT UNSIGNED NOT NULL DEFAULT 0,
   created_by BIGINT UNSIGNED NULL,
+  created_by_actor_type VARCHAR(20) NULL,
+  created_by_actor_id BIGINT UNSIGNED NULL,
+  created_by_actor_role VARCHAR(100) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   published_by BIGINT UNSIGNED NULL,
+  published_by_actor_type VARCHAR(20) NULL,
+  published_by_actor_id BIGINT UNSIGNED NULL,
+  published_by_actor_role VARCHAR(100) NULL,
   published_at DATETIME NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_hero_version_number (version_number),
-  KEY idx_hero_status_created (status, created_at)
+  KEY idx_hero_status_created (status, created_at),
+  KEY idx_hero_actor_created (created_by_actor_type, created_by_actor_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS hero_section_audit (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  actor_type VARCHAR(20) NOT NULL,
+  actor_id BIGINT UNSIGNED NOT NULL,
+  actor_role VARCHAR(100) NOT NULL,
+  action VARCHAR(40) NOT NULL,
+  outcome VARCHAR(20) NOT NULL DEFAULT 'success',
+  previous_config JSON NULL,
+  new_config JSON NULL,
+  version_id BIGINT UNSIGNED NULL,
+  version_number INT UNSIGNED NULL,
+  revision INT UNSIGNED NULL,
+  details JSON NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_hero_audit_actor_time (actor_type, actor_id, created_at),
+  KEY idx_hero_audit_action_time (action, created_at),
+  KEY idx_hero_audit_version (version_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- investigation_catalogue
@@ -1097,6 +1126,7 @@ VALUES
   ('manage_audit', 'System', 'Manage audit configuration'),
   ('manage_sessions', 'System', 'Manage account sessions'),
   ('manage_announcements', 'Website', 'Manage homepage announcements'),
+  ('manage_hero_section', 'Website', 'Manage and publish the homepage Hero section'),
   ('manage_patient_accounts', 'Patients', 'Manage patient accounts'),
   ('view_staff', 'Staff', 'View staff accounts'),
   ('create_staff', 'Staff', 'Create staff accounts'),
@@ -1115,7 +1145,7 @@ SELECT r.id, p.id
 FROM admin_roles r
 CROSS JOIN admin_permissions p
 WHERE r.slug IN ('system_admin', 'admin')
-  AND p.key_name = 'manage_announcements';
+  AND p.key_name IN ('manage_announcements', 'manage_hero_section');
 
 INSERT IGNORE INTO super_admin_bootstrap_lock (id, account_id) VALUES (1, NULL);
 
@@ -1586,10 +1616,13 @@ CREATE TABLE IF NOT EXISTS site_settings (
     setting_group VARCHAR(100) DEFAULT 'general',
     description TEXT DEFAULT NULL,
     updated_by BIGINT UNSIGNED DEFAULT NULL,
+    updated_by_actor_type VARCHAR(20) DEFAULT NULL,
+    updated_by_actor_id BIGINT UNSIGNED DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_ss_key (setting_key),
     INDEX idx_ss_group (setting_group),
+    INDEX idx_ss_actor (updated_by_actor_type, updated_by_actor_id),
     FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
