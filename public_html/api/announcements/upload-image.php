@@ -22,5 +22,5 @@ $filename = bin2hex(random_bytes(16)) . '.' . $allowed[$mime];
 $destination = $directory . '/' . $filename;
 if (!move_uploaded_file($file['tmp_name'], $destination)) errorResponse('Could not store the uploaded image.', 500);
 $path = '/assets/uploads/announcements/' . $filename;
-logAudit(announcementUserId($user), null, 'upload', 'homepage_announcement_image', null, null, ['path' => $path]);
+logAnnouncementAudit($user, 'upload', null, null, ['path' => $path]);
 successResponse(['path' => $path, 'url' => $path], 'Image uploaded');

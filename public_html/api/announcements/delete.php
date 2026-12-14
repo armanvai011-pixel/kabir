@@ -26,7 +26,7 @@ try {
     }
     $stmt = $db->prepare('DELETE FROM homepage_announcements WHERE id = :id');
     $stmt->execute([':id' => $id]);
-    logAudit(announcementUserId($user), null, 'delete', 'homepage_announcement', $id, $oldRow, null);
+    logAnnouncementAudit($user, 'delete', $id, $oldRow, null);
     $db->commit();
     successResponse(['id' => $id], 'Announcement deleted');
 } catch (Throwable $e) {

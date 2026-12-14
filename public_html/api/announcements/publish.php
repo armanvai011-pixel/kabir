@@ -12,11 +12,17 @@ if ($id === false || $id < 1 || $published === null) errorResponse('Invalid publ
 
 try {
     $db = Database::getInstance();
-    $current = $db->prepare('SELECT status FROM homepage_announcements WHERE id = :id');
+    $db->exec("SET time_zone = '+00:00'");
+    $current = $db->prepare('SELECT * FROM homepage_announcements WHERE id = :id');
     $current->execute([':id' => $id]);
-    $currentStatus = $current->fetchColumn();
-    if ($currentStatus === false) errorResponse('Announcement not found.', 404);
-    if ($currentStatus === 'archived') errorResponse('Archived announcements must be edited before publication status can change.', 409);
+    $record = $current->fetch(PDO::FETCH_ASSOC);
+    if (!$record) errorResponse('Announcement not found.', 404);
+    $currentStatus = (string) $record['status'];
+    if ($currentStatus === 'archived') errorResponse('Archived announcements must be restored before publication status can change.', 409);
+    if ($published && !empty($record['expires_at']) && strcmp((string) $record['expires_at'], announcementUtcNow()) <= 0) {
+        errorResponse('An expired announcement cannot be published.', 422);
+    }
+    $db->beginTransaction();
     $stmt = $db->prepare(
         'UPDATE homepage_announcements SET is_enabled = :enabled, is_published = :published, '
         . 'status = :status, published_at = :published_at, updated_by = :user_id WHERE id = :id'
@@ -25,13 +31,15 @@ try {
         ':enabled' => $published ? 1 : 0,
         ':published' => $published ? 1 : 0,
         ':status' => $published ? 'published' : 'draft',
-        ':published_at' => $published ? date('Y-m-d H:i:s') : null,
+        ':published_at' => $published ? announcementUtcNow() : null,
         ':user_id' => announcementUserId($user),
         ':id' => $id,
     ]);
-    logAudit(announcementUserId($user), null, $published ? 'publish' : 'unpublish', 'homepage_announcement', $id, null, ['is_published' => $published ? 1 : 0]);
+    logAnnouncementAudit($user, $published ? 'publish' : 'unpublish', $id, $record, ['is_published' => $published ? 1 : 0]);
+    $db->commit();
     successResponse(['id' => $id, 'is_published' => $published ? 1 : 0], $published ? 'Announcement published' : 'Announcement unpublished');
 } catch (Throwable $e) {
+    if (isset($db) && $db->inTransaction()) $db->rollBack();
     error_log('Announcement publish error: ' . $e->getMessage());
     errorResponse('Could not update publication status.', 500);
 }

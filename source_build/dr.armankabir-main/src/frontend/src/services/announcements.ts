@@ -42,6 +42,8 @@ export interface HomepageAnnouncementRecord {
 	dismissal_duration: number;
 	created_at?: string;
 	updated_at?: string;
+	revision?: number;
+	effective_status?: "draft" | "published" | "scheduled" | "expired" | "archived" | "disabled";
 }
 
 export const announcementService = {
@@ -83,6 +85,11 @@ export const announcementService = {
 	archive: (id: number) =>
 		post<{ id: number; status: "archived" }>("/announcements/archive.php", {
 			id,
+		}),
+	restore: (id: number) =>
+		post<{ id: number; status: "draft" }>("/announcements/archive.php", {
+			id,
+			restore: true,
 		}),
 	uploadImage: (file: File) => {
 		const form = new FormData();

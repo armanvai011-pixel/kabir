@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS homepage_announcements (
   expires_at DATETIME NULL,
   dismissal_mode VARCHAR(30) NOT NULL DEFAULT 'every_visit',
   dismissal_duration INT UNSIGNED NOT NULL DEFAULT 24,
+  revision INT UNSIGNED NOT NULL DEFAULT 1,
   created_by BIGINT UNSIGNED NULL,
   updated_by BIGINT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -52,7 +52,13 @@ if ($imagePath !== null) {
 }
 $startAt = normalizeAnnouncementDate($input['start_at'] ?? null);
 $expiresAt = normalizeAnnouncementDate($input['expires_at'] ?? null);
-if ($startAt && $expiresAt && strtotime($expiresAt) <= strtotime($startAt)) errorResponse('Expiry must be after the start date.', 422);
+if ($startAt && $expiresAt && strcmp($expiresAt, $startAt) <= 0) errorResponse('Expiry must be after the start date.', 422);
+if ($expiresAt && strcmp($expiresAt, announcementUtcNow()) <= 0 && $published) {
+    errorResponse('An expired announcement cannot be published.', 422);
+}
+if ($published && $startAt && strcmp($startAt, announcementUtcNow()) <= 0) {
+    $startAt = null;
+}
 $userId = announcementUserId($user);
 
 try {
@@ -75,8 +81,21 @@ try {
         $old->execute([':id'=>$id]);
         $oldRow = announcementRow($old);
         if (!$oldRow) errorResponse('Announcement not found.', 404);
+        $materialFields = [
+            'title_en','title_bn','message_en','message_bn','image_path','announcement_type',
+            'display_style','button_text_en','button_text_bn','button_url','dismissal_mode','dismissal_duration'
+        ];
+        $materialChanged = false;
+        foreach ($materialFields as $field) {
+            if (array_key_exists($field, $oldRow) && (string) ($oldRow[$field] ?? '') !== (string) ($values[':' . $field] ?? '')) {
+                $materialChanged = true;
+                break;
+            }
+        }
+        $revision = $materialChanged ? ((int) ($oldRow['revision'] ?? 1) + 1) : (int) ($oldRow['revision'] ?? 1);
+        $values[':revision'] = $revision;
         $values[':published_at'] = $published
-            ? (($oldRow['published_at'] ?? null) ?: ($startAt ?? date('Y-m-d H:i:s')))
+            ? (($oldRow['published_at'] ?? null) ?: ($startAt ?? announcementUtcNow()))
             : null;
         $oldImage = (string) ($oldRow['image_path'] ?? '');
         if ($oldImage !== '' && $oldImage !== $imagePath) {
@@ -88,16 +107,17 @@ try {
             }
         }
         $values[':id']=$id;
-        $stmt = $db->prepare('UPDATE homepage_announcements SET title_en=:title_en,title_bn=:title_bn,message_en=:message_en,message_bn=:message_bn,image_path=:image_path,announcement_type=:announcement_type,display_style=:display_style,button_text_en=:button_text_en,button_text_bn=:button_text_bn,button_url=:button_url,priority=:priority,display_order=:display_order,is_enabled=:is_enabled,is_published=:is_published,status=:status,published_at=:published_at,start_at=:start_at,expires_at=:expires_at,dismissal_mode=:dismissal_mode,dismissal_duration=:dismissal_duration,updated_by=:updated_by WHERE id=:id');
+        $stmt = $db->prepare('UPDATE homepage_announcements SET title_en=:title_en,title_bn=:title_bn,message_en=:message_en,message_bn=:message_bn,image_path=:image_path,announcement_type=:announcement_type,display_style=:display_style,button_text_en=:button_text_en,button_text_bn=:button_text_bn,button_url=:button_url,priority=:priority,display_order=:display_order,is_enabled=:is_enabled,is_published=:is_published,status=:status,published_at=:published_at,start_at=:start_at,expires_at=:expires_at,dismissal_mode=:dismissal_mode,dismissal_duration=:dismissal_duration,revision=:revision,updated_by=:updated_by WHERE id=:id');
         $stmt->execute($values);
-        logAudit($userId, null, 'update', 'homepage_announcement', $id, $oldRow, $values);
+        logAnnouncementAudit($user, 'update', $id, $oldRow, $values);
     } else {
         $values[':created_by']=$userId;
-        $values[':published_at'] = $published ? ($startAt ?? date('Y-m-d H:i:s')) : null;
-        $stmt = $db->prepare('INSERT INTO homepage_announcements (title_en,title_bn,message_en,message_bn,image_path,announcement_type,display_style,button_text_en,button_text_bn,button_url,priority,display_order,is_enabled,is_published,status,published_at,start_at,expires_at,dismissal_mode,dismissal_duration,created_by,updated_by) VALUES (:title_en,:title_bn,:message_en,:message_bn,:image_path,:announcement_type,:display_style,:button_text_en,:button_text_bn,:button_url,:priority,:display_order,:is_enabled,:is_published,:status,:published_at,:start_at,:expires_at,:dismissal_mode,:dismissal_duration,:created_by,:updated_by)');
+        $values[':revision'] = 1;
+        $values[':published_at'] = $published ? ($startAt ?? announcementUtcNow()) : null;
+        $stmt = $db->prepare('INSERT INTO homepage_announcements (title_en,title_bn,message_en,message_bn,image_path,announcement_type,display_style,button_text_en,button_text_bn,button_url,priority,display_order,is_enabled,is_published,status,published_at,start_at,expires_at,dismissal_mode,dismissal_duration,revision,created_by,updated_by) VALUES (:title_en,:title_bn,:message_en,:message_bn,:image_path,:announcement_type,:display_style,:button_text_en,:button_text_bn,:button_url,:priority,:display_order,:is_enabled,:is_published,:status,:published_at,:start_at,:expires_at,:dismissal_mode,:dismissal_duration,:revision,:created_by,:updated_by)');
         $stmt->execute($values);
         $id=(int)$db->lastInsertId();
-        logAudit($userId, null, 'create', 'homepage_announcement', $id, null, $values);
+        logAnnouncementAudit($user, 'create', $id, null, $values);
     }
     $db->commit();
     successResponse(['id'=>$id], 'Announcement saved');

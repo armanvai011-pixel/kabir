@@ -64,14 +64,14 @@ describe("admin section access", () => {
 		);
 		expect(canAccessAdminPath("system-admin", "/Admin/Settings")).toBe(true);
 		expect(canAccessAdminPath("super-admin", "/Admin/Announcements")).toBe(
-			false,
+			true,
 		);
 		expect(canAccessAdminPath("super-admin", "/Admin/Settings")).toBe(true);
 		expect(canAccessAdminPath("other", "/Admin/Settings")).toBe(false);
 	});
 
-	it("denies announcement management to Super Admin and Content Admin", () => {
-		expect(canAccessAdminSection("super-admin", "announcements")).toBe(false);
+	it("allows Super Admin and System Admin announcement management, but denies Content Admin", () => {
+		expect(canAccessAdminSection("super-admin", "announcements")).toBe(true);
 		expect(canAccessAdminSection("content-admin", "announcements")).toBe(false);
 		expect(canAccessAdminSection("system-admin", "announcements")).toBe(true);
 	});

@@ -10,6 +10,7 @@ $sql = file_get_contents(__DIR__ . '/schema.sql');
 if (!is_string($sql) || trim($sql) === '') errorResponse('Migration SQL could not be loaded.', 500);
 try {
     $db = Database::getInstance();
+    $db->exec("SET time_zone = '+00:00'");
     $db->exec($sql);
     $columns = $db->query('SHOW COLUMNS FROM homepage_announcements')->fetchAll(PDO::FETCH_COLUMN);
     if (!in_array('status', $columns, true)) {
@@ -17,6 +18,9 @@ try {
     }
     if (!in_array('published_at', $columns, true)) {
         $db->exec('ALTER TABLE homepage_announcements ADD COLUMN published_at DATETIME NULL AFTER status');
+    }
+    if (!in_array('revision', $columns, true)) {
+        $db->exec('ALTER TABLE homepage_announcements ADD COLUMN revision INT UNSIGNED NOT NULL DEFAULT 1 AFTER dismissal_duration');
     }
     $indexes = $db->query('SHOW INDEX FROM homepage_announcements')->fetchAll(PDO::FETCH_COLUMN, 2);
     if (!in_array('idx_ann_status_schedule', $indexes, true)) {

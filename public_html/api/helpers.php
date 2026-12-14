@@ -544,9 +544,11 @@ function logAudit(
     string $entityType,
     int|null $entityId = null,
     mixed $oldValues = null,
-    mixed $newValues = null
+    mixed $newValues = null,
+    ?string $actorRole = null,
+    ?string $actorType = null,
+    ?int $actorId = null
 ): void {
-    try {
         $db = Database::getInstance();
         // Use null for unauthenticated actions — FK is ON DELETE SET NULL
         // Verify user_id exists in users table to prevent FK violations
@@ -604,16 +606,29 @@ function logAudit(
             ':ip_address' => $_SERVER['REMOTE_ADDR'] ?? ($_SERVER['SERVER_ADDR'] ?? '127.0.0.1'),
             ':user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? 'CLI',
             ':result' => 'success',
+            ':actor_role' => $actorRole,
+            ':metadata' => json_encode(array_filter([
+                'actor_type' => $actorType,
+                'actor_id' => $actorId,
+            ], static fn($value) => $value !== null), JSON_UNESCAPED_UNICODE),
         ];
         $columns = $db->query("SHOW COLUMNS FROM audit_logs")->fetchAll(PDO::FETCH_COLUMN);
+        $actorRoleInsert = in_array('actor_role', $columns, true);
+        $metadataInsert = in_array('metadata', $columns, true);
         if (in_array('module', $columns, true) && in_array('result', $columns, true)) {
+            $actorColumns = $actorRoleInsert ? ', actor_role' : '';
+            $actorValues = $actorRoleInsert ? ', :actor_role' : '';
+            $metadataColumns = $metadataInsert ? ', metadata' : '';
+            $metadataValues = $metadataInsert ? ', :metadata' : '';
             $stmt = $db->prepare('
                 INSERT INTO audit_logs
                     (user_id, patient_id, action, module, entity_type, entity_id,
-                     old_values, new_values, ip_address, user_agent, result)
+                     old_values, new_values, ip_address, user_agent, result
+                     ' . $actorColumns . $metadataColumns . ')
                 VALUES
                     (:user_id, :patient_id, :action, :module, :entity_type, :entity_id,
-                     :old_values, :new_values, :ip_address, :user_agent, :result)
+                     :old_values, :new_values, :ip_address, :user_agent, :result
+                     ' . $actorValues . $metadataValues . ')
             ');
         } else {
             $stmt = $db->prepare('
@@ -624,12 +639,9 @@ function logAudit(
                     (:user_id, :patient_id, :action, :entity_type, :entity_id,
                      :old_values, :new_values, :ip_address, :user_agent)
             ');
-            unset($params[':module'], $params[':result']);
+            unset($params[':module'], $params[':result'], $params[':actor_role'], $params[':metadata']);
         }
         $stmt->execute($params);
-    } catch (\Throwable $e) {
-        error_log('Audit log failed: ' . $e->getMessage());
-    }
 }
 
 // ─── Session Helpers ───────────────────────────────────────────────────────

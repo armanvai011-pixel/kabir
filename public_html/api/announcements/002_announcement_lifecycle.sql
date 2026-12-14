@@ -5,6 +5,9 @@ ALTER TABLE homepage_announcements
   ADD COLUMN published_at DATETIME NULL AFTER status,
   ADD INDEX idx_ann_status_schedule (status, start_at, expires_at, priority);
 
+ALTER TABLE homepage_announcements
+  ADD COLUMN revision INT UNSIGNED NOT NULL DEFAULT 1 AFTER dismissal_duration;
+
 UPDATE homepage_announcements
 SET status = 'published',
     published_at = COALESCE(published_at, created_at, NOW())

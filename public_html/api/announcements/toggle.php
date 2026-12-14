@@ -12,12 +12,13 @@ if ($id === false || $id < 1 || $enabled === null) errorResponse('Invalid toggle
 
 try {
     $db = Database::getInstance();
+    $db->beginTransaction();
+    $old = $db->prepare('SELECT * FROM homepage_announcements WHERE id = :id');
+    $old->execute([':id' => $id]);
+    $oldRecord = $old->fetch(PDO::FETCH_ASSOC);
+    if (!$oldRecord) errorResponse('Announcement not found.', 404);
     if ($enabled) {
-        $status = $db->prepare('SELECT status FROM homepage_announcements WHERE id = :id');
-        $status->execute([':id' => $id]);
-        $currentStatus = $status->fetchColumn();
-        if ($currentStatus === false) errorResponse('Announcement not found.', 404);
-        if ($currentStatus === 'archived') errorResponse('Archived announcements cannot be enabled.', 409);
+        if ((string) $oldRecord['status'] === 'archived') errorResponse('Archived announcements cannot be enabled.', 409);
     }
     $stmt = $db->prepare('UPDATE homepage_announcements SET is_enabled = :enabled, updated_by = :user_id WHERE id = :id');
     $stmt->execute([':enabled' => $enabled ? 1 : 0, ':user_id' => announcementUserId($user), ':id' => $id]);
@@ -26,9 +27,11 @@ try {
         $exists->execute([':id' => $id]);
         if (!$exists->fetchColumn()) errorResponse('Announcement not found.', 404);
     }
-    logAudit(announcementUserId($user), null, $enabled ? 'enable' : 'disable', 'homepage_announcement', $id, null, ['is_enabled' => $enabled ? 1 : 0]);
+    logAnnouncementAudit($user, $enabled ? 'enable' : 'disable', $id, $oldRecord, ['is_enabled' => $enabled ? 1 : 0]);
+    $db->commit();
     successResponse(['id' => $id, 'is_enabled' => $enabled ? 1 : 0], $enabled ? 'Announcement enabled' : 'Announcement disabled');
 } catch (Throwable $e) {
+    if (isset($db) && $db->inTransaction()) $db->rollBack();
     error_log('Announcement toggle error: ' . $e->getMessage());
     errorResponse('Could not update announcement status.', 500);
 }

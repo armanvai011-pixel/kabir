@@ -28,7 +28,7 @@ export function canAccessAdminSection(
 	section: AdminSection,
 ): boolean {
 	if (principal === "system-admin") return true;
-	if (principal === "super-admin") return section !== "announcements";
+	if (principal === "super-admin") return true;
 	return (
 		principal === "content-admin" &&
 		(section === "dashboard" ||

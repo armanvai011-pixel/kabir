@@ -18,7 +18,14 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-type StatusFilter = "all" | AnnouncementStatus | "scheduled";
+type StatusFilter =
+	| "all"
+	| "draft"
+	| "published"
+	| "scheduled"
+	| "expired"
+	| "archived"
+	| "disabled";
 
 const empty: Partial<HomepageAnnouncementRecord> = {
 	title_en: "",
@@ -43,15 +50,13 @@ const empty: Partial<HomepageAnnouncementRecord> = {
 };
 
 function getStatus(record: HomepageAnnouncementRecord): StatusFilter {
-	if (record.status === "archived") return "archived";
-	if (
-		record.status === "published" &&
-		record.start_at &&
-		new Date(record.start_at.replace(" ", "T")).getTime() > Date.now()
-	) {
-		return "scheduled";
-	}
-	return record.status ?? (record.is_published ? "published" : "draft");
+	return record.effective_status ?? (
+		record.status === "archived"
+			? "archived"
+			: record.is_published
+				? "published"
+				: "draft"
+	);
 }
 
 function dateInputValue(value: string | null | undefined): string {
@@ -100,7 +105,9 @@ export default function AnnouncementManagementPage() {
 			published: statuses.filter((status) => status === "published").length,
 			draft: statuses.filter((status) => status === "draft").length,
 			scheduled: statuses.filter((status) => status === "scheduled").length,
+			expired: statuses.filter((status) => status === "expired").length,
 			archived: statuses.filter((status) => status === "archived").length,
+			disabled: statuses.filter((status) => status === "disabled").length,
 		};
 	}, [records]);
 
@@ -207,10 +214,7 @@ export default function AnnouncementManagementPage() {
 	};
 
 	const schedule = async (record: HomepageAnnouncementRecord) => {
-		if (
-			!record.start_at ||
-			new Date(record.start_at.replace(" ", "T")).getTime() <= Date.now()
-		) {
+		if (!record.start_at) {
 			toast.error("Set a future start date and time before scheduling.");
 			return;
 		}
@@ -247,6 +251,27 @@ export default function AnnouncementManagementPage() {
 		}
 	};
 
+	const restore = async (id: number) => {
+		try {
+			await announcementService.restore(id);
+			toast.success("Announcement restored.");
+			await load();
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : "Could not restore announcement.");
+		}
+	};
+
+	const toggleEnabled = async (record: HomepageAnnouncementRecord) => {
+		try {
+			const enabled = !(Boolean(record.is_enabled) || record.is_enabled === 1);
+			await announcementService.toggle(record.id, enabled);
+			toast.success(enabled ? "Announcement enabled." : "Announcement disabled.");
+			await load();
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : "Could not change enabled state.");
+		}
+	};
+
 	const title =
 		previewLanguage === "bn"
 			? form.title_bn?.trim() || form.title_en
@@ -273,13 +298,15 @@ export default function AnnouncementManagementPage() {
 				</Button>
 			</header>
 
-			<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+			<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
 				{[
 					["Total", counts.total],
 					["Published", counts.published],
 					["Draft", counts.draft],
 					["Scheduled", counts.scheduled],
+					["Expired", counts.expired],
 					["Archived", counts.archived],
+					["Disabled", counts.disabled],
 				].map(([label, count]) => (
 					<Card key={label}>
 						<CardContent className="p-4">
@@ -476,6 +503,9 @@ export default function AnnouncementManagementPage() {
 									<Label htmlFor="announcement-start">
 										Start date and time
 									</Label>
+									<p className="mb-1 text-xs text-muted-foreground">
+										Bangladesh Standard Time (Asia/Dhaka, UTC+06:00)
+									</p>
 									<Input
 										id="announcement-start"
 										type="datetime-local"
@@ -490,6 +520,9 @@ export default function AnnouncementManagementPage() {
 								</div>
 								<div>
 									<Label htmlFor="announcement-expiry">End date and time</Label>
+									<p className="mb-1 text-xs text-muted-foreground">
+										Bangladesh Standard Time (Asia/Dhaka, UTC+06:00)
+									</p>
 									<Input
 										id="announcement-expiry"
 										type="datetime-local"
@@ -679,7 +712,9 @@ export default function AnnouncementManagementPage() {
 											"published",
 											"draft",
 											"scheduled",
+											"expired",
 											"archived",
+											"disabled",
 										] as StatusFilter[]
 									).map((status) => (
 										<SelectItem key={status} value={status}>
@@ -703,6 +738,12 @@ export default function AnnouncementManagementPage() {
 										<p className="text-xs text-muted-foreground">
 											Priority {record.priority} · {record.display_style} ·{" "}
 											{displayLabel(status)}
+										</p>
+										<p className="text-xs text-muted-foreground">
+											Start: {record.start_at || "Immediate"} · Expiry: {record.expires_at || "None"}
+										</p>
+										<p className="text-xs text-muted-foreground">
+											{record.is_enabled ? "Enabled" : "Disabled"} · Revision {record.revision ?? 1}
 										</p>
 									</div>
 									<Button
@@ -758,6 +799,19 @@ export default function AnnouncementManagementPage() {
 											</Button>
 										</>
 									)}
+									{status === "archived" && (
+										<Button size="sm" variant="outline" onClick={() => void restore(record.id)}>
+											Restore
+										</Button>
+									)}
+									<Button
+										size="sm"
+										variant="outline"
+										onClick={() => void toggleEnabled(record)}
+										disabled={status === "archived"}
+									>
+										{record.is_enabled ? "Disable" : "Enable"}
+									</Button>
 									<Button
 										size="sm"
 										variant="destructive"
