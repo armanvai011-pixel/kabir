@@ -61,7 +61,12 @@ import {
 } from "../hooks/useQueries";
 import { buildFollowUpMessage } from "../lib/whatsappTemplates";
 import { appointmentService } from "../services/appointments";
-import { doctorProfileService, findDoctorProfileById, type DoctorProfile } from "../services/doctorProfiles";
+import {
+  doctorProfileService,
+  findDoctorProfileById,
+  type DoctorProfile,
+  type DoctorProfileLinkStatus,
+} from "../services/doctorProfiles";
 import { admissionService } from "../services/admissions";
 import { get } from "../lib/apiClient";
 import type { Appointment as ApiAppointment, AppointmentCreationStatus } from "../types";
@@ -859,6 +864,7 @@ function ChamberAppointmentsTab() {
               doctorProfileId: Number(profile.id ?? profile.doctor_id),
             }));
           }
+
         }
       })
       .catch((error) => toast.error(error instanceof Error ? error.message : "Could not load doctors."));
@@ -2716,6 +2722,106 @@ function PublicBookingRequestsTab() {
   );
 }
 
+function DoctorProfileLinkPanel() {
+  const { currentDoctor } = useEmailAuth();
+  const [status, setStatus] = useState<DoctorProfileLinkStatus | null>(null);
+  const [profiles, setProfiles] = useState<DoctorProfile[]>([]);
+  const [profileId, setProfileId] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const doctorRoles = [
+    "doctor",
+    "consultant_doctor",
+    "medical_officer",
+    "intern_doctor",
+    "assistant_professor",
+    "associate_professor",
+    "professor",
+  ];
+  const isDoctor = Boolean(currentDoctor && doctorRoles.includes(currentDoctor.role));
+
+  useEffect(() => {
+    if (!isDoctor) return;
+    let active = true;
+    Promise.all([
+      doctorProfileService.linkStatus(),
+      doctorProfileService.publicList(),
+    ]).then(([linkStatus, publicProfiles]) => {
+      if (!active) return;
+      setStatus(linkStatus);
+      setProfiles(publicProfiles.doctors);
+      if (linkStatus.profile?.doctor_profile_id) {
+        setProfileId(String(linkStatus.profile.doctor_profile_id));
+      }
+    }).catch((error) => {
+      if (active) toast.error(error instanceof Error ? error.message : "Could not load profile link status.");
+    });
+    return () => { active = false; };
+  }, [isDoctor]);
+
+  if (!isDoctor) return null;
+
+  const submitRequest = async () => {
+    const selectedId = Number(profileId);
+    if (!selectedId || !currentDoctor?.email) {
+      toast.error("Select your public doctor profile.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await doctorProfileService.requestLink(selectedId, currentDoctor.email);
+      const nextStatus = await doctorProfileService.linkStatus();
+      setStatus(nextStatus);
+      toast.success("Link request submitted for administrator approval.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not submit link request.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="rounded-xl border bg-card p-4">
+      <h2 className="font-semibold">Public doctor profile link</h2>
+      {status?.profile ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Approved link: <span className="font-medium text-foreground">{status.profile.name}</span>. Your appointment dashboard is scoped to this profile.
+        </p>
+      ) : status?.request?.status === "pending" ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          Your request for <span className="font-medium text-foreground">{status.request.profile_name}</span> is pending administrator approval.
+        </p>
+      ) : status?.request?.status === "rejected" ? (
+        <p className="mt-2 text-sm text-destructive">
+          The previous request was rejected{status.request.decision_note ? `: ${status.request.decision_note}` : ""}.
+        </p>
+      ) : (
+        <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <div>
+            <Label>Public doctor profile</Label>
+            <Select value={profileId} onValueChange={setProfileId}>
+              <SelectTrigger><SelectValue placeholder="Select your profile" /></SelectTrigger>
+              <SelectContent>
+                {profiles.map((profile) => (
+                  <SelectItem key={profile.id} value={String(profile.id)}>{profile.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Verified Gmail</Label>
+            <Input value={currentDoctor?.email ?? ""} readOnly />
+          </div>
+          <Button disabled={submitting || !status?.email_verified} onClick={() => void submitRequest()}>
+            {submitting ? "Submitting…" : "Request link"}
+          </Button>
+          {!status?.email_verified && <p className="sm:col-span-3 text-xs text-destructive">Your account Gmail must be verified before requesting a link.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function Appointments() {
@@ -2741,6 +2847,8 @@ export default function Appointments() {
           </div>
         </div>
       </motion.div>
+
+      <DoctorProfileLinkPanel />
 
       <Tabs defaultValue="serial" className="space-y-5">
         <TabsList className="w-full sm:w-auto flex-wrap h-auto gap-1">

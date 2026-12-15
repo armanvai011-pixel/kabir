@@ -66,19 +66,11 @@ try {
         if (!$ownProfile) {
             errorResponse('No unique active doctor profile is linked to this account.', 403);
         }
-        $legacyDoctorId = resolveLegacyUserIdForDoctorProfile($db, (int) $ownProfile['id']);
         if (doctorIdentityTableColumnExists($db, 'appointments', 'doctor_profile_id')) {
-            $where[] = '(a.doctor_profile_id=:own_profile_id'
-                . ($legacyDoctorId ? ' OR a.doctor_id=:own_doctor_id' : '') . ')';
+            $where[] = 'a.doctor_profile_id=:own_profile_id';
             $params[':own_profile_id'] = (int) $ownProfile['id'];
-            if ($legacyDoctorId) {
-                $params[':own_doctor_id'] = $legacyDoctorId;
-            }
-        } elseif ($legacyDoctorId) {
-            $where[] = 'a.doctor_id=:own_doctor_id';
-            $params[':own_doctor_id'] = $legacyDoctorId;
         } else {
-            errorResponse('No active doctor account is linked to this profile.', 403);
+            errorResponse('The canonical doctor profile appointment identity is unavailable.', 500);
         }
     }
     

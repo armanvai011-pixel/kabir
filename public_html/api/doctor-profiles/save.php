@@ -15,38 +15,10 @@ $slug = doctorProfileSlug((string) ($input['slug'] ?? $name));
 if ($slug === '') errorResponse('A valid doctor URL slug is required.', 422);
 $level = (string) ($input['presentation_level'] ?? 'basic');
 if (!in_array($level, ['basic','complete','featured'], true)) errorResponse('Invalid presentation level.', 422);
-$rawUserId = $input['user_id'] ?? null;
-$userId = null;
-if ($rawUserId !== null && $rawUserId !== '') {
-    $userId = filter_var($rawUserId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    if ($userId === false) errorResponse('Invalid linked user ID.', 422);
-}
 try {
     $db = Database::getInstance();
-    if ($userId !== null) {
-        $userStmt = $db->prepare(
-            'SELECT id, role FROM users WHERE id=:id AND is_active=1 LIMIT 1'
-        );
-        $userStmt->execute([':id' => $userId]);
-        $linkedUser = $userStmt->fetch(PDO::FETCH_ASSOC);
-        if (!$linkedUser) errorResponse('Linked account was not found or is not active.', 404);
-        if (!in_array((string) $linkedUser['role'], doctorRoles(), true)) {
-            errorResponse('Only a doctor account can be linked to a doctor profile.', 422);
-        }
-        $linkStmt = $db->prepare(
-            'SELECT id FROM doctor_profiles WHERE user_id=:user_id AND id<>:profile_id LIMIT 1'
-        );
-        $linkStmt->execute([
-            ':user_id' => $userId,
-            ':profile_id' => $id,
-        ]);
-        if ($linkStmt->fetchColumn()) {
-            errorResponse('This account is already linked to another doctor profile.', 409);
-        }
-    }
     $db->beginTransaction();
     $fields = [
-        'user_id'=>$userId,
         'name'=>(string)$name,
         'name_bn'=>(string)($input['name_bn'] ?? ''),
         'designation'=>(string)($input['designation'] ?? ''),
@@ -89,13 +61,13 @@ try {
     } else {
         $stmt=$db->prepare(
             'INSERT INTO doctor_profiles (
-                slug,doctor_key,user_id,name,name_bn,designation,designation_bn,specialty,specialty_bn,
+                slug,doctor_key,name,name_bn,designation,designation_bn,specialty,specialty_bn,
                 short_qualifications,short_qualifications_bn,short_bio,short_bio_bn,full_bio,full_bio_bn,
                 photograph_url,years_experience,workplace,workplace_bn,chamber_name,chamber_address,chamber_address_bn,
                 appointment_instructions,appointment_instructions_bn,public_contact,presentation_level,
                 status,homepage_visible,is_featured,display_order,created_by,updated_by
              ) VALUES (
-                :slug,NULL,:user_id,:name,:name_bn,:designation,:designation_bn,:specialty,:specialty_bn,
+                :slug,NULL,:name,:name_bn,:designation,:designation_bn,:specialty,:specialty_bn,
                 :short_qualifications,:short_qualifications_bn,:short_bio,:short_bio_bn,:full_bio,:full_bio_bn,
                 :photograph_url,:years_experience,:workplace,:workplace_bn,:chamber_name,:chamber_address,:chamber_address_bn,
                 :appointment_instructions,:appointment_instructions_bn,:public_contact,:presentation_level,

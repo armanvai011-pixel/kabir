@@ -47,10 +47,7 @@ try {
         && in_array((string) ($user['role'] ?? ''), doctorRoles(), true)) {
         $ownProfile = resolveDoctorProfileForUser($db, (int) ($user['id'] ?? 0));
         $appointmentProfileId = (int) ($appointment['doctor_profile_id'] ?? 0);
-        if (!$ownProfile
-            || ($appointmentProfileId > 0 && $appointmentProfileId !== (int) $ownProfile['id'])
-            || ($appointmentProfileId < 1
-                && (int) ($appointment['doctor_id'] ?? 0) !== (int) ($ownProfile['user_id'] ?? 0))) {
+        if (!$ownProfile || $appointmentProfileId !== (int) $ownProfile['id']) {
             errorResponse('Access denied. This appointment belongs to another doctor.', 403);
         }
     }

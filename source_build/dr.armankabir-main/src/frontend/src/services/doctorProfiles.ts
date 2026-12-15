@@ -4,6 +4,12 @@ export interface DoctorProfile {
 	id?: number;
 	doctor_id?: number;
 	user_id?: number | null;
+	link_status?: "linked" | "unlinked";
+	linked_email?: string;
+	linked_account_name?: string;
+	linked_account_active?: boolean | number;
+	linked_email_verified_at?: string | null;
+	link_history?: DoctorProfileLinkHistoryEntry[];
 	display_name?: string;
 	professional_title?: string;
 	profile_status?:
@@ -67,6 +73,42 @@ export interface DoctorProfile {
 	}>;
 }
 
+export interface DoctorProfileLinkHistoryEntry {
+	id: number;
+	doctor_profile_id: number;
+	requested_by_user_id: number;
+	requested_email: string;
+	status: "pending" | "approved" | "rejected" | "revoked";
+	requested_at: string;
+	decided_by_user_id?: number | null;
+	decided_at?: string | null;
+	decision_note?: string | null;
+	requester_name?: string;
+	decider_name?: string;
+	profile_name?: string;
+	profile_slug?: string;
+}
+
+export interface DoctorProfileLinkStatus {
+	profile: {
+		doctor_profile_id: number;
+		slug: string;
+		name: string;
+		status: string;
+	} | null;
+	request: {
+		id: number;
+		doctor_profile_id: number;
+		profile_name: string;
+		profile_slug: string;
+		status: DoctorProfileLinkHistoryEntry["status"];
+		requested_at: string;
+		decided_at?: string | null;
+		decision_note?: string | null;
+	} | null;
+	email_verified: boolean;
+}
+
 export function normalizeDoctorProfile(profile: DoctorProfile): DoctorProfile {
 	const doctorId = profile.doctor_id ?? profile.id;
 	return {
@@ -106,10 +148,18 @@ export const doctorProfileService = {
 				: { slug: slugOrId },
 		).then((result) => ({ doctor: normalizeDoctorProfile(result.doctor) })),
 	adminList: async () => {
-		const result = await get<{ doctors: DoctorProfile[] }>(
+		const result = await get<{
+			doctors: DoctorProfile[];
+			link_requests: DoctorProfileLinkHistoryEntry[];
+			link_history: DoctorProfileLinkHistoryEntry[];
+		}>(
 			"/doctor-profiles/admin-list.php",
 		);
-		return { doctors: (result.doctors ?? []).map(normalizeDoctorProfile) };
+		return {
+			doctors: (result.doctors ?? []).map(normalizeDoctorProfile),
+			linkRequests: result.link_requests ?? [],
+			linkHistory: result.link_history ?? [],
+		};
 	},
 	save: (profile: Partial<DoctorProfile>) =>
 		post<{ id: number; slug: string }>("/doctor-profiles/save.php", profile),
@@ -137,4 +187,21 @@ export const doctorProfileService = {
 		post("/doctor-profiles/permanent-delete.php", { id, confirm: true }),
 	saveChamber: (chamber: Record<string, unknown>) =>
 		post<{ id: number }>("/doctor-profiles/chamber-save.php", chamber),
+	linkStatus: () =>
+		get<DoctorProfileLinkStatus>("/doctor-profiles/link-status.php"),
+	requestLink: (doctorProfileId: number, gmail: string) =>
+		post<{ request_id: number; status: string }>(
+			"/doctor-profiles/link-request.php",
+			{ doctor_profile_id: doctorProfileId, gmail },
+		),
+	linkAction: (
+		action: "approve" | "reject" | "unlink",
+		options: { requestId?: number; doctorProfileId?: number; note?: string },
+	) =>
+		post("/doctor-profiles/link-action.php", {
+			action,
+			request_id: options.requestId,
+			doctor_profile_id: options.doctorProfileId,
+			note: options.note,
+		}),
 };

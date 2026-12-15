@@ -93,6 +93,7 @@ function authorizeApiEndpoint(array $user): void {
             'doctor-profiles/admin-list.php',
             'doctor-profiles/save.php',
             'doctor-profiles/status.php',
+            'doctor-profiles/link-action.php',
             'doctor-cv/admin-get.php',
             'doctor-cv/save.php',
             'doctor-cv/upload-pdf.php',

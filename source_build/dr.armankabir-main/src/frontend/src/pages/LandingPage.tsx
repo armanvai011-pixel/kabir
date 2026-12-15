@@ -3726,10 +3726,20 @@ export default function LandingPage({
                 key: profile.doctor_key || profile.slug,
                 profile,
                 doc: {
-                  name: profile.name,
-                  degree: profile.short_qualifications || profile.designation || "",
-                  specialization: profile.specialty || "",
-                  hospital: profile.workplace || "",
+                  name: language === "bn" && profile.name_bn ? profile.name_bn : profile.name,
+                  designation: language === "bn" && profile.designation_bn
+                    ? profile.designation_bn
+                    : profile.designation || "",
+                  degree: language === "bn" && profile.short_qualifications_bn
+                    ? profile.short_qualifications_bn
+                    : profile.short_qualifications || profile.designation || "",
+                  specialization: language === "bn" && profile.specialty_bn
+                    ? profile.specialty_bn
+                    : profile.specialty || "",
+                  hospital: language === "bn" && profile.workplace_bn
+                    ? profile.workplace_bn
+                    : profile.workplace || "",
+                  experience: profile.years_experience,
                   phone: profile.public_contact || "",
                   email: "",
                   photo: profile.photograph_url || null,
@@ -3787,6 +3797,11 @@ export default function LandingPage({
                           <h2 className="font-display text-xl font-bold text-foreground">
                             {doc.name}
                           </h2>
+                          {doc.designation && (
+                            <p className="text-sm font-medium text-foreground">
+                              {doc.designation}
+                            </p>
+                          )}
                           <p className="text-primary font-medium text-sm">
                             {doc.degree}
                           </p>
@@ -3801,6 +3816,11 @@ export default function LandingPage({
                           <p className="text-muted-foreground text-sm">
                             {doc.specialization}
                           </p>
+                          {doc.experience != null && (
+                            <p className="text-xs text-muted-foreground">
+                              {doc.experience} {language === "bn" ? "বছরের অভিজ্ঞতা" : "years of experience"}
+                            </p>
+                          )}
                         </div>
                       </div>
                       <div className="mt-4 space-y-2">
@@ -3811,10 +3831,6 @@ export default function LandingPage({
                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                           <Phone className="w-4 h-4 shrink-0" />
                           <span>{doc.phone}</span>
-                        </div>
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <Mail className="w-4 h-4 shrink-0" />
-                          <span className="truncate">{doc.email}</span>
                         </div>
                       </div>
                       <div className="mt-4 flex gap-2 flex-wrap">
@@ -3832,20 +3848,24 @@ export default function LandingPage({
                           onClick={() => { window.location.href = `/doctors/${encodeURIComponent(doc.slug || String(key))}`; }}
                           className="flex-1 text-center py-2 rounded-lg text-sm font-semibold border border-border hover:bg-accent transition-colors"
                         >
-                          More About Doctor
+                          More
                         </button>
                         {isAdmin && (
                           <>
-                            <Button
+                            {(key === "arman" || key === "samia") && <Button
                               size="sm"
                               variant="outline"
                               className="gap-1 border-amber-300 text-amber-700 hover:bg-amber-50"
-                              onClick={() => setEditProfileKey(key)}
+                              onClick={() => {
+                                if (key === "arman" || key === "samia") {
+                                  setEditProfileKey(key);
+                                }
+                              }}
                               data-ocid={`profile.${key}.edit_button`}
                             >
                               <Edit className="w-3.5 h-3.5" />
                               Edit Profile
-                            </Button>
+                            </Button>}
                             <label className="cursor-pointer">
                               <span className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-blue-300 text-blue-700 hover:bg-blue-50 transition-colors">
                                 <Upload className="w-3 h-3" />

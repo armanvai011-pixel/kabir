@@ -29,7 +29,7 @@ try {
     $doctor = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$doctor) errorResponse('Doctor profile not found or unpublished.', 404);
     $doctor = decorateDoctorProfileIdentity($doctor);
-    foreach (['created_by','updated_by','deleted_at','archived_at','status','homepage_visible','is_featured','display_order','presentation_level'] as $key) {
+    foreach (['created_by','updated_by','deleted_at','archived_at','status','homepage_visible','is_featured','display_order','presentation_level','user_id','suspended_by','suspended_at'] as $key) {
         unset($doctor[$key]);
     }
     $chambers = $db->prepare(
