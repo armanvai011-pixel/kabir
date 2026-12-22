@@ -1,12 +1,17 @@
 import { Button } from "@/components/ui/button";
 import type { AboutContent } from "@/services/publicContent";
 import { Pencil } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import type { ClinicGalleryImage } from "@/services/clinicGallery";
+import { useEffect, useState } from "react";
 
 export interface AboutPresentationProps {
 	about: AboutContent;
 	language?: "en" | "bn";
 	isAdmin?: boolean;
 	preview?: boolean;
+	galleryImages?: ClinicGalleryImage[];
 }
 
 function textValue(primary: string, fallback: string): string {
@@ -18,7 +23,19 @@ export default function AboutPresentation({
 	language = "en",
 	isAdmin = false,
 	preview = false,
+	galleryImages = [],
 }: AboutPresentationProps) {
+	const [lightboxIndex,setLightboxIndex]=useState<number|null>(null);
+	useEffect(()=>{
+		if(lightboxIndex===null)return;
+		const onKey=(event:KeyboardEvent)=>{
+			if(event.key==="ArrowLeft") setLightboxIndex((current)=>current===null?null:(current-1+galleryImages.length)%galleryImages.length);
+			if(event.key==="ArrowRight") setLightboxIndex((current)=>current===null?null:(current+1)%galleryImages.length);
+			if(event.key==="Escape") setLightboxIndex(null);
+		};
+		window.addEventListener("keydown",onKey);
+		return()=>window.removeEventListener("keydown",onKey);
+	},[lightboxIndex,galleryImages.length]);
 	const isBangla = language === "bn";
 	const clinicName = textValue(
 		isBangla ? about.clinicNameBn : about.clinicNameEn,
@@ -85,6 +102,7 @@ export default function AboutPresentation({
 	if (!about.visible && !preview) return null;
 
 	return (
+		<>
 		<section
 			className="relative border-y border-blue-100 bg-blue-50 px-4 py-14 sm:px-6"
 			data-ocid={
@@ -173,6 +191,32 @@ export default function AboutPresentation({
 						))}
 					</div>
 				)}
+				{galleryImages.length > 0 && (
+					<div className="mt-6">
+						<h3 className="mb-3 text-center font-display text-xl font-bold text-slate-900">
+							{isBangla ? "ক্লিনিকের অভ্যন্তর" : "Inside Our Clinic"}
+						</h3>
+						<div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+							{galleryImages.slice(0,6).map((image,index)=>(
+								<button
+									type="button"
+									key={String(image.id)}
+									className="overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm"
+									onClick={()=>preview?undefined:setLightboxIndex(index)}
+									aria-label={`View ${isBangla?(image.caption_bn||image.caption||image.title):(image.caption||image.caption_bn||image.title)}`}
+								>
+									<img
+										src={image.thumbnail_url||image.image_url||""}
+										alt={isBangla?(image.alt_text||image.caption_bn||image.caption):(image.alt_text||image.caption||image.caption_bn)}
+										className="aspect-[4/3] w-full object-cover"
+										loading="lazy"
+										onError={(event)=>{event.currentTarget.style.display="none";}}
+									/>
+								</button>
+							))}
+						</div>
+					</div>
+				)}
 				{!preview && (
 					<div className="mt-6 text-center">
 						<Button asChild variant="outline" className="rounded-full">
@@ -182,5 +226,25 @@ export default function AboutPresentation({
 				)}
 			</div>
 		</section>
+		<Dialog open={lightboxIndex!==null} onOpenChange={(open)=>{if(!open)setLightboxIndex(null);}}>
+			<DialogContent className="max-w-5xl">
+				{lightboxIndex!==null && galleryImages[lightboxIndex] && (
+					<>
+						<DialogHeader>
+							<DialogTitle>{isBangla?(galleryImages[lightboxIndex].caption_bn||galleryImages[lightboxIndex].title):(galleryImages[lightboxIndex].caption||galleryImages[lightboxIndex].title||"Clinic photo")}</DialogTitle>
+						</DialogHeader>
+						<div className="relative flex items-center justify-center">
+							<img src={galleryImages[lightboxIndex].image_url||galleryImages[lightboxIndex].thumbnail_url||""} alt={galleryImages[lightboxIndex].alt_text||""} className="max-h-[65dvh] w-full object-contain" />
+							{galleryImages.length>1&&<>
+								<button type="button" aria-label="Previous image" onClick={()=>setLightboxIndex((lightboxIndex-1+galleryImages.length)%galleryImages.length)} className="absolute left-2 rounded-full bg-white/90 p-2"><ChevronLeft/></button>
+								<button type="button" aria-label="Next image" onClick={()=>setLightboxIndex((lightboxIndex+1)%galleryImages.length)} className="absolute right-2 rounded-full bg-white/90 p-2"><ChevronRight/></button>
+							</>}
+						</div>
+						{(isBangla?galleryImages[lightboxIndex].caption_bn||galleryImages[lightboxIndex].caption:galleryImages[lightboxIndex].caption||galleryImages[lightboxIndex].caption_bn)&&<p className="text-sm text-muted-foreground">{isBangla?(galleryImages[lightboxIndex].caption_bn||galleryImages[lightboxIndex].caption):(galleryImages[lightboxIndex].caption||galleryImages[lightboxIndex].caption_bn)}</p>}
+					</>
+				)}
+			</DialogContent>
+		</Dialog>
+		</>
 	);
 }

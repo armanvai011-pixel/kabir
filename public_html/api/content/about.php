@@ -25,6 +25,8 @@ try {
             'specialtiesBn'=>is_array($legacy['specialtiesBn'] ?? null) ? array_values($legacy['specialtiesBn']) : [],
             'affiliations'=>is_array($legacy['affiliations'] ?? null) ? array_values($legacy['affiliations']) : [],
             'affiliationsBn'=>is_array($legacy['affiliationsBn'] ?? null) ? array_values($legacy['affiliationsBn']) : [],
+            'homepageGalleryVisible'=>(bool)($legacy['homepageGalleryVisible'] ?? false),
+            'homepageGalleryImageIds'=>is_array($legacy['homepageGalleryImageIds'] ?? null) ? array_values(array_map('intval',$legacy['homepageGalleryImageIds'])) : [],
         ];
         $published = [
             'revision' => 0,

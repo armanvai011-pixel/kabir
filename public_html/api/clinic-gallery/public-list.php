@@ -47,7 +47,7 @@ try {
             if (!is_array($photo) || !is_string($photo['dataUrl'] ?? null)) continue;
             $legacyId = (string) ($photo['id'] ?? 'legacy-' . $index);
             if (isset($migratedIds[$legacyId])) continue;
-            $images[] = [
+            $unmigratedLegacy[] = [
                 'id' => 'legacy-' . rawurlencode($legacyId),
                 'title' => (string) ($photo['title'] ?? ''),
                 'caption' => (string) ($photo['caption'] ?? ''),
@@ -64,6 +64,13 @@ try {
             ];
         }
     }
+    $unmigratedLegacy = [];
+    $legacyCount = count($unmigratedLegacy);
+    $totalWithLegacy = $total + $legacyCount;
+    if ($page === 1) {
+        $images = array_slice(array_merge($images, $unmigratedLegacy), 0, $limit);
+    }
+    $combinedCount = count($images);
     $categories = $db->query(
         'SELECT id, name FROM clinic_gallery_categories WHERE is_active = 1 ORDER BY sort_order, name'
     )->fetchAll(PDO::FETCH_ASSOC);
@@ -73,7 +80,7 @@ try {
             'id' => (int) $category['id'],
             'name' => (string) $category['name'],
         ], $categories),
-        'pagination' => ['page' => $page, 'limit' => $limit, 'total' => $total, 'has_more' => $offset + $limit < $total],
+        'pagination' => ['page' => $page, 'limit' => $limit, 'total' => $totalWithLegacy, 'has_more' => $page * $limit < $totalWithLegacy],
     ], 'Published clinic gallery retrieved');
 } catch (Throwable $e) {
     error_log('Clinic gallery public list error: ' . $e->getMessage());

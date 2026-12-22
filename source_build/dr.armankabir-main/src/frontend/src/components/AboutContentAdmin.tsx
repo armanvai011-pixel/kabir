@@ -1,4 +1,5 @@
 import AboutPresentation from "@/components/AboutPresentation";
+import { clinicGalleryService, type ClinicGalleryImage } from "@/services/clinicGallery";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,19 +46,22 @@ export default function AboutContentAdmin() {
 	const [selectedVersion, setSelectedVersion] =
 		useState<PublicContentVersion<AboutContent> | null>(null);
 	const [restoring, setRestoring] = useState(false);
+	const [galleryImages,setGalleryImages]=useState<ClinicGalleryImage[]>([]);
 
 	useEffect(() => {
 		let active = true;
 		const load = async () => {
 			try {
-				const [adminResult, publicResult] = await Promise.all([
+				const [adminResult, publicResult, galleryResult] = await Promise.all([
 					publicContentService.aboutAdmin(),
 					publicContentService.loadAbout(),
+					clinicGalleryService.listAdmin({page:1,limit:100,status:"published",sort:"custom"}),
 				]);
 				if (!active) return;
 				setDocument(adminResult.draft);
 				setPublished(adminResult.published);
 				setVersions(adminResult.versions);
+				setGalleryImages(galleryResult.images);
 				setDraft(
 					cloneAbout(
 						normalizeAboutContent(
@@ -312,6 +316,35 @@ export default function AboutContentAdmin() {
 						onChange={(values) => update({ affiliationsBn: values })}
 						lang="bn"
 					/>
+					<div className="space-y-3 rounded-lg border p-4">
+						<label className="flex items-center gap-2 text-sm">
+							<input
+								type="checkbox"
+								checked={draft.homepageGalleryVisible===true}
+								onChange={(event)=>update({homepageGalleryVisible:event.target.checked})}
+							/>
+							Show selected clinic photographs in the About section
+						</label>
+						<Label>Published homepage photographs (maximum 6)</Label>
+						<div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+							{galleryImages.map((image)=>{
+								const id=Number(image.id);
+								const selected=(draft.homepageGalleryImageIds??[]).includes(id);
+								return (
+									<button
+										type="button"
+										key={String(image.id)}
+										aria-pressed={selected}
+										onClick={()=>update({homepageGalleryImageIds:selected?(draft.homepageGalleryImageIds??[]).filter((item)=>item!==id):[...(draft.homepageGalleryImageIds??[]),id].slice(0,6)})}
+										className={`overflow-hidden rounded-lg border ${selected?"ring-2 ring-teal-600":"opacity-70"}`}
+									>
+										<img src={image.thumbnail_url||image.image_url||""} alt={image.alt_text||image.caption||image.title} className="aspect-square w-full object-cover"/>
+									</button>
+								);
+							})}
+						</div>
+						{galleryImages.length===0&&<p className="text-sm text-muted-foreground">No published clinic photographs are available.</p>}
+					</div>
 				</CardContent>
 			</Card>
 
@@ -323,7 +356,12 @@ export default function AboutContentAdmin() {
 						</CardHeader>
 						<CardContent>
 							<div className="-mx-4 overflow-hidden rounded-2xl">
-								<AboutPresentation about={draft} language={language} preview />
+								<AboutPresentation
+									about={draft}
+									language={language}
+									preview
+									galleryImages={galleryImages.filter((image)=>(draft.homepageGalleryImageIds??[]).includes(Number(image.id)))}
+								/>
 							</div>
 						</CardContent>
 					</Card>

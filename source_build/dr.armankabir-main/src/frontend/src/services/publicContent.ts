@@ -32,6 +32,8 @@ export interface AboutContent {
 	specialtiesBn: string[];
 	affiliations: string[];
 	affiliationsBn: string[];
+	homepageGalleryVisible?: boolean;
+	homepageGalleryImageIds?: number[];
 }
 
 export interface ClinicPageSection {
@@ -89,6 +91,8 @@ export const EMPTY_ABOUT_CONTENT: AboutContent = {
 	specialtiesBn: [],
 	affiliations: [],
 	affiliationsBn: [],
+	homepageGalleryVisible: false,
+	homepageGalleryImageIds: [],
 };
 
 export function normalizeAboutContent(value: unknown): AboutContent {
@@ -130,6 +134,10 @@ export function normalizeAboutContent(value: unknown): AboutContent {
 		specialtiesBn: list("specialtiesBn"),
 		affiliations: list("affiliations"),
 		affiliationsBn: list("affiliationsBn"),
+		homepageGalleryVisible: source.homepageGalleryVisible === true,
+		homepageGalleryImageIds: Array.isArray(source.homepageGalleryImageIds)
+			? Array.from(new Set(source.homepageGalleryImageIds.filter((id): id is number => Number.isInteger(id) && id > 0))).slice(0, 6)
+			: [],
 	};
 }
 

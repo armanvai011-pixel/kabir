@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import AboutPresentation from "./AboutPresentation";
 
@@ -84,5 +84,27 @@ describe("AboutPresentation", () => {
 		expect(
 			screen.getByRole("heading", { name: "Dr. Arman Kabir Care" }),
 		).toBeTruthy();
+	});
+
+	it("renders selected clinic photographs and opens the lightbox", async () => {
+		const image = {
+			id: 7,
+			title: "Reception",
+			caption: "Clinic reception",
+			caption_bn: "ক্লিনিক রিসেপশন",
+			alt_text: "Reception area",
+			category_id: null,
+			category: null,
+			image_url: "/uploads/clinic-gallery/reception.jpg",
+			thumbnail_url: "/uploads/clinic-gallery/reception-thumb.webp",
+			width: 800,
+			height: 600,
+			is_featured: true,
+			is_published: true,
+		};
+		render(<AboutPresentation about={about} language="en" galleryImages={[image]} />);
+		const photo = await screen.findByRole("button", { name: /View Clinic reception/i });
+		photo.click();
+		await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy());
 	});
 });

@@ -22,9 +22,14 @@ $input = getJsonInput();
 $action = (string) ($input['action'] ?? '');
 $revision = isset($input['revision']) ? (int) $input['revision'] : null;
 
-function validateAboutDocument(array $input): array
+function validateAboutDocument(PDO $db, array $input): array
 {
     if (!is_array($input)) errorResponse('About content must be an object.', 422);
+    $homepageGalleryVisible=publicContentCleanBool($input['homepageGalleryVisible'] ?? false,'homepageGalleryVisible');
+    $homepageGalleryImageIds=$input['homepageGalleryImageIds'] ?? [];
+    if(!is_array($homepageGalleryImageIds)||($homepageGalleryImageIds!==[]&&array_is_list($homepageGalleryImageIds)===false)) errorResponse('homepageGalleryImageIds must be an array.',422);
+    if(count($homepageGalleryImageIds)>6) errorResponse('Homepage gallery cannot contain more than 6 photographs.',422);
+    $homepageGalleryImageIds=publicContentValidateGalleryIds($db,array_map('intval',$homepageGalleryImageIds));
     return [
         'visible' => publicContentCleanBool($input['visible'] ?? false, 'visible'),
         'clinicNameEn' => publicContentCleanText($input['clinicNameEn'] ?? '', 160, 'clinicNameEn'),
@@ -38,6 +43,8 @@ function validateAboutDocument(array $input): array
         'specialtiesBn' => publicContentCleanStringListUnique($input['specialtiesBn'] ?? [], 30, 160, 'specialtiesBn'),
         'affiliations' => publicContentCleanStringListUnique($input['affiliations'] ?? [], 30, 160, 'affiliations'),
         'affiliationsBn' => publicContentCleanStringListUnique($input['affiliationsBn'] ?? [], 30, 160, 'affiliationsBn'),
+        'homepageGalleryVisible' => $homepageGalleryVisible,
+        'homepageGalleryImageIds' => $homepageGalleryImageIds,
     ];
 }
 
@@ -60,7 +67,7 @@ try {
                 ]);
             }
         }
-        $content = validateAboutDocument($input['content'] ?? []);
+        $content = validateAboutDocument($db, $input['content'] ?? []);
         $saved = publicContentSaveDocument($db, 'about', 'draft', $content, (int) $user['id'], $revision);
         logAudit((int) $user['id'], null, 'save_draft', 'about_content', null, $content);
         $db->commit();
@@ -75,7 +82,7 @@ try {
                 'current_revision' => $draft ? (int)$draft['revision'] : 0,
             ]);
         }
-        $content = validateAboutDocument($draft['content']);
+        $content = validateAboutDocument($db, $draft['content']);
         if ($content['visible']) {
             if (trim($content['clinicNameEn']) === '' && trim($content['clinicNameBn']) === '') {
                 errorResponse('Published About content needs a clinic name.', 422, ['field'=>'clinicNameEn']);
@@ -111,7 +118,7 @@ try {
         $version = publicContentVersionForUpdate($db, 'about', (int)$versionId);
         if (!$version) errorResponse('About version not found.', 404);
         if (!is_array($version['content'])) errorResponse('The selected About version is invalid.', 422);
-        $content = validateAboutDocument($version['content']);
+        $content = validateAboutDocument($db, $version['content']);
         $nextRevision = (int)$draft['revision'] + 1;
         $saved = publicContentSaveDocument($db, 'about', 'draft', $content, (int)$user['id'], $revision);
         $saved['revision'] = $nextRevision;

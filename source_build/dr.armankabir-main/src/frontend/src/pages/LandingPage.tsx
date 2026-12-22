@@ -3100,6 +3100,7 @@ export default function LandingPage({
 	const [publishedAbout, setPublishedAbout] = useState<AboutContent | null>(
 		null,
 	);
+	const [publishedAboutGallery,setPublishedAboutGallery]=useState<ClinicGalleryImage[]>([]);
 	const [publishedClinic, setPublishedClinic] = useState<ClinicPageContent | null>(null);
 	const [publishedClinicImages, setPublishedClinicImages] = useState<ClinicGalleryImage[]>([]);
   const [editProfileKey, setEditProfileKey] = useState<DoctorKey | null>(null);
@@ -3120,8 +3121,20 @@ export default function LandingPage({
     let active = true;
     void publicContentService
       .loadAbout()
-      .then((result) => {
-				if (active) setPublishedAbout(normalizeAboutContent(result.about));
+      .then(async (result) => {
+				if (!active) return;
+				const normalized=normalizeAboutContent(result.about);
+				setPublishedAbout(normalized);
+				if(!normalized.homepageGalleryVisible||!(normalized.homepageGalleryImageIds??[]).length){
+					setPublishedAboutGallery([]);
+					return;
+				}
+				try{
+					const gallery=await publicContentService.selectedGalleryImages(normalized.homepageGalleryImageIds??[]);
+					if(active)setPublishedAboutGallery(gallery.images);
+				}catch{
+					if(active)setPublishedAboutGallery([]);
+				}
       })
       .catch(() => {
         if (active) setPublishedAbout(null);
@@ -3632,7 +3645,7 @@ export default function LandingPage({
       </section>
 
       {/* ── Trust Signals / About ──────────────────────────────── */}
-			<AboutPresentation about={about} language={language} isAdmin={isAdmin} />
+			<AboutPresentation about={about} language={language} isAdmin={isAdmin} galleryImages={publishedAboutGallery} />
 
       <section
         className="border-b border-teal-100 bg-white px-4 py-12 sm:px-6"
