@@ -16,8 +16,9 @@ import HomepageFooter from "@/components/HomepageFooter";
 import MedicalVideoLibrary from "@/components/MedicalVideoLibrary";
 import PrescriptionPDFManager from "@/components/PrescriptionPDFManager";
 import TestimonialsSection from "@/components/TestimonialsSection";
-import HeroPresentation from "@/components/HeroPresentation";
+import HeroPresentation, { runHeroDestination } from "@/components/HeroPresentation";
 import PublicNavbar from "@/components/public-navigation/PublicNavbar";
+import { normalizeHeroSection } from "@/services/heroSchema";
 import { useLanguage } from "@/i18n/LanguageProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -3067,6 +3068,19 @@ export default function LandingPage({
     error: siteConfigError,
   } = useSiteConfig();
 
+  const heroDraftPreview = isAdmin
+    && canManageHero
+    && new URLSearchParams(window.location.search).get("hero_preview") === "1";
+  let previewHero = siteConfig.heroSection;
+  if (heroDraftPreview) {
+    try {
+      const stored = JSON.parse(sessionStorage.getItem("heroFullDraftPreview") ?? "null");
+      if (stored) previewHero = normalizeHeroSection(stored);
+    } catch {
+      previewHero = siteConfig.heroSection;
+    }
+  }
+
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [publishedDoctors, setPublishedDoctors] = useState<DoctorProfile[]>([]);
   const [publishedDoctorsError, setPublishedDoctorsError] = useState("");
@@ -3349,7 +3363,23 @@ export default function LandingPage({
   ];
 
   return (
-    <div id="top" className="min-h-screen bg-background">
+    <div id="top" className={`min-h-screen bg-background${heroDraftPreview ? " [&_*]:pointer-events-none" : ""}`}>
+      {heroDraftPreview && (
+        <div className="pointer-events-auto fixed left-1/2 top-3 z-[100] flex -translate-x-1/2 items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm shadow-lg">
+          <strong className="text-amber-900">Unpublished Draft Preview</strong>
+          <button
+            type="button"
+            className="pointer-events-auto rounded-md border border-amber-400 px-3 py-1 font-semibold text-amber-900"
+            onClick={() => {
+              sessionStorage.removeItem("heroFullDraftPreview");
+              if (window.opener) window.close();
+              else window.location.assign("/");
+            }}
+          >
+            Return to Hero editor
+          </button>
+        </div>
+      )}
 			<HomepageAnnouncement />
       {isSiteConfigLoading && (
         <p className="sr-only" role="status">
@@ -3393,9 +3423,10 @@ export default function LandingPage({
 
       {/* ── Hero Section ─────────────────────────────────────────── */}
       <HeroPresentation
-        hero={siteConfig.heroSection}
-        onEmergency={() => setEmergencyOpen(true)}
-        language={siteConfig.heroSection.language ?? language}
+        hero={previewHero}
+        preview={heroDraftPreview}
+        onEmergency={heroDraftPreview ? undefined : () => setEmergencyOpen(true)}
+        language={previewHero.language ?? language}
       />
       <section
         className="relative overflow-hidden"
@@ -3496,7 +3527,7 @@ export default function LandingPage({
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button
                 type="button"
-                onClick={() => scrollTo("appointments")}
+                onClick={() => { if (!heroDraftPreview) scrollTo(previewHero.cta1Destination?.startsWith("#") ? previewHero.cta1Destination.slice(1) : "appointments"); }}
                 className="inline-flex items-center justify-center gap-2 bg-white text-blue-700 font-bold px-8 py-3.5 rounded-xl text-lg shadow-lg hover:shadow-xl hover:bg-blue-50 transition-all"
                 data-ocid="hero.book_appointment.primary_button"
               >
@@ -3510,7 +3541,7 @@ export default function LandingPage({
               </button>
               <button
                 type="button"
-                onClick={() => setEmergencyOpen(true)}
+                onClick={() => runHeroDestination(previewHero.cta2Destination, heroDraftPreview ? undefined : () => setEmergencyOpen(true), heroDraftPreview)}
                 className="inline-flex items-center justify-center gap-2 bg-red-500/90 text-white font-semibold px-8 py-3.5 rounded-xl text-lg shadow-lg hover:bg-red-500 transition-all"
                 data-ocid="hero.emergency.button"
               >

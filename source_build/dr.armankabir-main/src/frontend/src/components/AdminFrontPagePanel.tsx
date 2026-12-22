@@ -197,7 +197,23 @@ function HeroTab({
       );
       toast.success("Hero published.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not publish Hero.");
+      const message = error instanceof Error ? error.message : "Could not publish Hero.";
+      if (/changed elsewhere|reload|409|conflict/i.test(message)) {
+        try {
+          const latest = await heroService.loadAdmin();
+          const draft = normalizeHeroSection(latest.draft);
+          setH(draft);
+          hRef.current = draft;
+          revisionRef.current = draft.revision ?? revisionRef.current;
+          dirtyRef.current = false;
+          setSaveState("saved");
+        } catch {
+          // Keep the current draft visible if the reconciliation request fails.
+        }
+        toast.error("Conflict detected. The latest server draft was loaded; review it before retrying.");
+      } else {
+        toast.error(message);
+      }
     } finally {
       setPublishing(false);
     }
@@ -245,6 +261,16 @@ function HeroTab({
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => void publishHero()} disabled={publishing}>{publishing ? "Publishing…" : "Publish"}</Button>
           <Button size="sm" variant="outline" disabled={!draftReady || saveState === "saving"} onClick={() => void saveLatest().then(() => toast.success("Hero draft saved")).catch(() => undefined)}>Save Draft</Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              sessionStorage.setItem("heroFullDraftPreview", JSON.stringify(hRef.current));
+              window.open("/?hero_preview=1", "_blank", "noopener,noreferrer");
+            }}
+          >
+            Unpublished Draft Preview
+          </Button>
           <Button size="sm" variant="outline" disabled={publishing} onClick={() => void runProtectedAction(() => heroService.unpublish(revisionRef.current), () => undefined).then(() => toast.success("Hero unpublished")).catch((error) => toast.error(error instanceof Error ? error.message : "Could not unpublish"))}>Unpublish</Button>
           <Button size="sm" variant="ghost" onClick={() => {
             if (!window.confirm("Reset the draft to system defaults? Published content will not change.")) return;

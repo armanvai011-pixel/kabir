@@ -68,6 +68,60 @@ describe("HeroPresentation", () => {
 		expect(onEmergency).toHaveBeenCalledOnce();
 	});
 
+	it("uses cta2Destination for the emergency action", () => {
+		const onEmergency = vi.fn();
+		render(
+			<HeroPresentation
+				hero={{ ...hero, cta2Destination: "#emergency" }}
+				onEmergency={onEmergency}
+				language="en"
+			/>,
+		);
+		screen.getByRole("button", { name: "Emergency Contact" }).click();
+		expect(onEmergency).toHaveBeenCalledOnce();
+	});
+
+	it("falls back safely for missing or unsafe emergency destinations", () => {
+		const onEmergency = vi.fn();
+		const { rerender } = render(
+			<HeroPresentation hero={{ ...hero, cta2Destination: "" }} onEmergency={onEmergency} language="en" />,
+		);
+		screen.getByRole("button", { name: "Emergency Contact" }).click();
+		expect(onEmergency).toHaveBeenCalledOnce();
+
+		rerender(
+			<HeroPresentation hero={{ ...hero, cta2Destination: "javascript:alert(1)" }} onEmergency={onEmergency} language="en" />,
+		);
+		screen.getByRole("button", { name: "Emergency Contact" }).click();
+		expect(onEmergency).toHaveBeenCalledTimes(2);
+	});
+
+	it("does not execute emergency actions in preview mode", () => {
+		const onEmergency = vi.fn();
+		render(
+			<HeroPresentation hero={{ ...hero, cta2Destination: "#emergency" }} preview onEmergency={onEmergency} language="en" />,
+		);
+		screen.getByRole("button", { name: "Emergency Contact" }).click();
+		expect(onEmergency).not.toHaveBeenCalled();
+	});
+
+	it("opens a valid external emergency destination in public mode", () => {
+		const open = vi.spyOn(window, "open").mockImplementation(() => null);
+		render(
+			<HeroPresentation
+				hero={{ ...hero, cta2Destination: "https://example.com/emergency" }}
+				language="en"
+			/>,
+		);
+		screen.getByRole("button", { name: "Emergency Contact" }).click();
+		expect(open).toHaveBeenCalledWith(
+			"https://example.com/emergency",
+			"_blank",
+			"noopener,noreferrer",
+		);
+		open.mockRestore();
+	});
+
 	it("uses the configured safe appointment destination", () => {
 		render(
 			<HeroPresentation

@@ -41,84 +41,83 @@ function publicNavigationSettingsDefaults(): array {
     ];
 }
 
-function ensurePublicNavigationSchema(PDO $db): void {
-    $db->exec("CREATE TABLE IF NOT EXISTS public_navigation_items (
-      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-      menu_key VARCHAR(100) NOT NULL,
-      label_en VARCHAR(150) NOT NULL,
-      label_bn VARCHAR(150) NOT NULL,
-      destination_type VARCHAR(20) NOT NULL,
-      destination_value VARCHAR(1000) NOT NULL,
-      display_order INT NOT NULL DEFAULT 0,
-      is_active TINYINT(1) NOT NULL DEFAULT 1,
-      show_desktop TINYINT(1) NOT NULL DEFAULT 1,
-      show_mobile TINYINT(1) NOT NULL DEFAULT 1,
-      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      PRIMARY KEY (id),
-      UNIQUE KEY uq_public_navigation_menu_key (menu_key),
-      KEY ix_public_navigation_published (is_active, display_order)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-    $db->exec("CREATE TABLE IF NOT EXISTS public_navigation_settings (
-      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-      setting_key VARCHAR(100) NOT NULL,
-      setting_value TEXT NULL,
-      updated_by BIGINT UNSIGNED NULL,
-      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      PRIMARY KEY (id),
-      UNIQUE KEY uq_public_navigation_setting_key (setting_key)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-    $db->exec("CREATE TABLE IF NOT EXISTS public_navigation_versions (
-      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-      version_number INT UNSIGNED NOT NULL,
-      configuration_json LONGTEXT NOT NULL,
-      status VARCHAR(20) NOT NULL DEFAULT 'draft',
-      created_by BIGINT UNSIGNED NULL,
-      published_by BIGINT UNSIGNED NULL,
-      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      published_at DATETIME NULL,
-      PRIMARY KEY (id),
-      UNIQUE KEY uq_public_navigation_version (version_number),
-      KEY ix_public_navigation_version_status (status, published_at)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-    $db->exec("CREATE TABLE IF NOT EXISTS public_navigation_audit (
-      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-      admin_id BIGINT UNSIGNED NULL,
-      action VARCHAR(50) NOT NULL,
-      entity_type VARCHAR(50) NOT NULL,
-      entity_id BIGINT UNSIGNED NULL,
-      old_value LONGTEXT NULL,
-      new_value LONGTEXT NULL,
-      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      PRIMARY KEY (id),
-      KEY ix_public_navigation_audit_created (created_at),
-      KEY ix_public_navigation_audit_entity (entity_type, entity_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-
-    $count = (int) $db->query('SELECT COUNT(*) FROM public_navigation_items')->fetchColumn();
-    if ($count === 0) {
-        $stmt = $db->prepare('INSERT INTO public_navigation_items
-          (menu_key,label_en,label_bn,destination_type,destination_value,display_order,is_active,show_desktop,show_mobile)
-          VALUES (:key,:en,:bn,:type,:value,:order,:active,:desktop,:mobile)');
-        foreach (publicNavigationDefaults() as $row) {
-            $stmt->execute([
-                ':key'=>$row[0], ':en'=>$row[1], ':bn'=>$row[2], ':type'=>$row[3],
-                ':value'=>$row[4], ':order'=>$row[5], ':active'=>$row[6],
-                ':desktop'=>$row[7], ':mobile'=>$row[8],
-            ]);
-        }
-    }
-    $insertSetting = $db->prepare('INSERT IGNORE INTO public_navigation_settings (setting_key,setting_value) VALUES (:key,:value)');
-    foreach (publicNavigationSettingsDefaults() as $key => $value) {
-        $insertSetting->execute([':key'=>$key, ':value'=>$value]);
-    }
-}
-
 function publicNavigationSettings(PDO $db): array {
     $settings = publicNavigationSettingsDefaults();
     $rows = $db->query('SELECT setting_key,setting_value FROM public_navigation_settings')->fetchAll(PDO::FETCH_ASSOC);
     foreach ($rows as $row) {
         if (array_key_exists($row['setting_key'], $settings)) $settings[$row['setting_key']] = (string) $row['setting_value'];
+    }
+
+    function ensurePublicNavigationDraft(PDO $db, int $adminId): int {
+        $state = $db->query('SELECT draft_revision FROM public_navigation_state WHERE id=1')->fetchColumn();
+        if ($state !== false) return (int) $state;
+
+        $db->beginTransaction();
+        $draftCount = (int) $db->query('SELECT COUNT(*) FROM public_navigation_draft_items')->fetchColumn();
+        if ($draftCount === 0) {
+            $copy = $db->prepare('INSERT INTO public_navigation_draft_items
+              (menu_key,label_en,label_bn,destination_type,destination_value,display_order,is_active,show_desktop,show_mobile)
+              VALUES (:key,:en,:bn,:type,:value,:order,:active,:desktop,:mobile)');
+            $published = $db->query('SELECT menu_key,label_en,label_bn,destination_type,destination_value,display_order,is_active,show_desktop,show_mobile FROM public_navigation_items ORDER BY display_order,id')->fetchAll(PDO::FETCH_ASSOC);
+            $source = $published ?: array_map(static fn(array $row): array => [
+                'menu_key'=>$row[0],'label_en'=>$row[1],'label_bn'=>$row[2],'destination_type'=>$row[3],
+                'destination_value'=>$row[4],'display_order'=>$row[5],'is_active'=>$row[6],
+                'show_desktop'=>$row[7],'show_mobile'=>$row[8],
+            ], publicNavigationDefaults());
+            foreach ($source as $row) {
+                $copy->execute([
+                    ':key'=>$row['menu_key'], ':en'=>$row['label_en'], ':bn'=>$row['label_bn'], ':type'=>$row['destination_type'],
+                    ':value'=>$row['destination_value'], ':order'=>(int)$row['display_order'], ':active'=>(int)$row['is_active'],
+                    ':desktop'=>(int)$row['show_desktop'], ':mobile'=>(int)$row['show_mobile'],
+                ]);
+            }
+        }
+
+        $settingCount = (int) $db->query('SELECT COUNT(*) FROM public_navigation_draft_settings')->fetchColumn();
+        if ($settingCount === 0) {
+            $upsert = $db->prepare('INSERT INTO public_navigation_draft_settings (setting_key,setting_value,updated_by) VALUES (:key,:value,:by)
+              ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value), updated_by=VALUES(updated_by)');
+            foreach (publicNavigationSettingsDefaults() as $key=>$value) {
+                $live = $db->prepare('SELECT setting_value FROM public_navigation_settings WHERE setting_key=:key');
+                $live->execute([':key'=>$key]);
+                $liveValue = $live->fetchColumn();
+                $upsert->execute([':key'=>$key, ':value'=>$liveValue !== false ? (string)$liveValue : $value, ':by'=>$adminId]);
+            }
+        }
+        $db->exec('INSERT INTO public_navigation_state (id,draft_revision,published_version_id) VALUES (1,0,NULL) ON DUPLICATE KEY UPDATE draft_revision=draft_revision');
+        $db->commit();
+        return 0;
+    }
+
+    function publicNavigationDraftItems(PDO $db): array {
+        return $db->query('SELECT id,menu_key,label_en,label_bn,destination_type,destination_value,display_order,is_active,show_desktop,show_mobile,created_at,updated_at FROM public_navigation_draft_items ORDER BY display_order ASC,id ASC')->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    function publicNavigationDraftSettings(PDO $db): array {
+        $settings = publicNavigationSettingsDefaults();
+        $rows = $db->query('SELECT setting_key,setting_value FROM public_navigation_draft_settings')->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as $row) if (array_key_exists($row['setting_key'], $settings)) $settings[$row['setting_key']] = (string)$row['setting_value'];
+        return $settings;
+    }
+
+    function ensureInitialPublishedNavigationVersion(PDO $db, int $adminId): void {
+        $count = (int)$db->query("SELECT COUNT(*) FROM public_navigation_versions WHERE status='published'")->fetchColumn();
+        if ($count > 0) return;
+        $items = $db->query('SELECT menu_key,label_en,label_bn,destination_type,destination_value,display_order,is_active,show_desktop,show_mobile FROM public_navigation_items ORDER BY display_order ASC,id ASC')->fetchAll(PDO::FETCH_ASSOC);
+        $settings = publicNavigationSettings($db);
+        $booleans = ['appointment_enabled','emergency_enabled','staff_login_enabled','admin_login_enabled'];
+        foreach ($booleans as $key) $settings[$key] = ((int)$settings[$key]) === 1 ? '1' : '0';
+        $config = json_encode(['items'=>$items,'settings'=>$settings], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+
+        $db->beginTransaction();
+        $count = (int)$db->query("SELECT COUNT(*) FROM public_navigation_versions WHERE status='published'")->fetchColumn();
+        if ($count === 0) {
+            $stmt=$db->prepare('INSERT INTO public_navigation_versions (version_number,configuration_json,status,created_by,published_by,published_at) VALUES (1,:config,:status,:created,:published,NOW())');
+            $stmt->execute([':config'=>$config,':status'=>'published',':created'=>$adminId,':published'=>$adminId]);
+            $versionId=(int)$db->lastInsertId();
+            $db->prepare('UPDATE public_navigation_state SET published_version_id=:id,updated_at=CURRENT_TIMESTAMP WHERE id=1')->execute([':id'=>$versionId]);
+        }
+        $db->commit();
     }
     return $settings;
 }
@@ -148,4 +147,31 @@ function validatePublicNavigationDestination(string $type, string $value): void 
         return;
     }
     errorResponse('Invalid destination type.', 422);
+}
+
+function validatePublicNavigationSettings(array $settings): array {
+    $defaults = publicNavigationSettingsDefaults();
+    $normalized = [];
+    foreach ($defaults as $key=>$default) {
+        $raw = array_key_exists($key, $settings) ? $settings[$key] : $default;
+        if (str_ends_with($key, '_enabled')) {
+            $normalized[$key] = filter_var($raw, FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
+            continue;
+        }
+        $value = is_string($raw) ? trim($raw) : '';
+        if (str_ends_with($key, '_url')) {
+            if ($value !== '' && !preg_match('/^#[a-zA-Z][a-zA-Z0-9_-]*$/', $value)
+                && !preg_match('/^\/(?!\/)[A-Za-z0-9_\/?&=%.-]*$/', $value)
+                && !preg_match('/^https?:\/\/[^\s]+$/i', $value)) {
+                throw new InvalidArgumentException('Invalid navigation URL.');
+            }
+        }
+        if ($key === 'emergency_phone' || $key === 'emergency_whatsapp') {
+            if ($value !== '' && !preg_match('/^\+?[0-9]{7,20}$/', $value)) {
+                throw new InvalidArgumentException('Invalid emergency telephone number.');
+            }
+        }
+        $normalized[$key] = $value;
+    }
+    return $normalized;
 }

@@ -5,7 +5,6 @@ handleCors();
 requireMethod('GET');
 try {
     $db = Database::getInstance();
-    ensurePublicNavigationSchema($db);
     $settings = publicNavigationSettings($db);
     $booleans = ['appointment_enabled','emergency_enabled','staff_login_enabled','admin_login_enabled'];
     foreach ($booleans as $key) $settings[$key] = ((int) $settings[$key]) === 1;

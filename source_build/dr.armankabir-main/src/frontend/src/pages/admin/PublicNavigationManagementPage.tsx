@@ -15,21 +15,32 @@ export default function PublicNavigationManagementPage() {
   const [audit,setAudit]=useState<unknown[]>([]);
   const [loading,setLoading]=useState(true);
   const [dragIndex,setDragIndex]=useState<number|null>(null);
+  const [revision,setRevision]=useState(0);
 
-  const load=async()=>{setLoading(true);try{const data=await publicNavigationService.adminList();setItems(data.items);setSettings(data.settings);setVersions(data.versions);setAudit(data.audit);}catch(e){toast.error(e instanceof Error?e.message:"Could not load public navigation.");}finally{setLoading(false);}};
+  const load=async()=>{setLoading(true);try{const data=await publicNavigationService.adminList();setItems(data.items.map((item,index)=>({...item,temp_id:item.temp_id??`db-${item.id ?? index}`})));setSettings(data.settings);setRevision(data.draft_revision??0);setVersions(data.versions);setAudit(data.audit);}catch(e){toast.error(e instanceof Error?e.message:"Could not load public navigation.");}finally{setLoading(false);}};
   useEffect(()=>{void load();},[]);
 
-  const update=(id:number|undefined,patch:Partial<PublicNavigationItem>)=>{
-    setItems((current)=>current.map((item)=>item.id===id?{...item,...patch}:item));
+  const update=(identity:string,patch:Partial<PublicNavigationItem>)=>{
+    setItems((current)=>current.map((item)=>item.temp_id===identity?{...item,...patch}:item));
   };
   const add=()=>{
-    setItems((current)=>[...current,{menu_key:`custom_${current.length+1}`,label_en:"New menu",label_bn:"নতুন মেনু",destination_type:"section",destination_value:"top",display_order:current.length+1,is_active:1,show_desktop:1,show_mobile:1}]);
+    const tempId=`temp-${crypto.randomUUID()}`;
+    setItems((current)=>[...current,{temp_id:tempId,menu_key:`custom_${current.length+1}`,label_en:"New menu",label_bn:"নতুন মেনু",destination_type:"section",destination_value:"top",display_order:current.length+1,is_active:1,show_desktop:1,show_mobile:1}]);
   };
   const remove=async(item:PublicNavigationItem)=>{
-    if(!item.id||!window.confirm("Delete this public navigation item?"))return;
+    if(!window.confirm("Delete this item from the draft?"))return;
+    if(!item.id){setItems((current)=>current.filter((entry)=>entry.temp_id!==item.temp_id));return;}
     try{await publicNavigationService.deleteItem(item.id);setItems((current)=>current.filter((entry)=>entry.id!==item.id));toast.success("Item deleted.");}catch(e){toast.error(e instanceof Error?e.message:"Could not delete item.");}
   };
-  const save=async()=>{try{await publicNavigationService.save({items,settings});toast.success("Draft saved.");}catch(e){toast.error(e instanceof Error?e.message:"Could not save draft.");}};
+  const save=async()=>{try{const result=await publicNavigationService.save({items,settings,revision});setRevision(result.revision);await load();toast.success("Draft saved.");}catch(e){toast.error(e instanceof Error?e.message:"Could not save draft.");}};
+  const preview=async()=>{
+    try{
+      await publicNavigationService.save({items,settings,revision});
+      sessionStorage.setItem("publicNavigationDraftPreview",JSON.stringify({items,settings}));
+      window.open("/?nav_preview=1","_blank","noopener,noreferrer");
+      await load();
+    }catch(e){toast.error(e instanceof Error?e.message:"Could not preview draft.");}
+  };
   const publish=async()=>{if(!window.confirm("Publish this public navigation configuration?"))return;try{await publicNavigationService.publish();toast.success("Navigation published.");await load();}catch(e){toast.error(e instanceof Error?e.message:"Could not publish.");}};
   const rollback=async(versionId:number)=>{if(!window.confirm("Restore this published version?"))return;try{await publicNavigationService.rollback(versionId);toast.success("Version restored.");await load();}catch(e){toast.error(e instanceof Error?e.message:"Could not restore version.");}};
   const setting=(key:string,value:unknown)=>setSettings((current)=>({...current,[key]:value}));
@@ -52,20 +63,20 @@ export default function PublicNavigationManagementPage() {
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div><p className="text-sm font-medium text-primary">Public Website</p><h1 className="text-2xl font-bold">Public Navigation Management</h1></div>
-        <div className="flex gap-2"><Button variant="outline" onClick={()=>window.open("/","_blank","noopener,noreferrer")}>Preview homepage</Button><Button variant="outline" onClick={()=>void save()}>Save draft</Button><Button onClick={()=>void publish()}>Publish</Button></div>
+        <div className="flex gap-2"><Button variant="outline" onClick={()=>void preview()}>Preview draft</Button><Button variant="outline" onClick={()=>void save()}>Save draft</Button><Button onClick={()=>void publish()}>Publish</Button></div>
       </header>
 
       <Card><CardHeader><CardTitle>Menu items</CardTitle></CardHeader><CardContent className="space-y-3">
         {items.map((item,index)=>(
-          <div key={item.id ?? item.menu_key} draggable onDragStart={()=>setDragIndex(index)} onDragOver={(event)=>event.preventDefault()} onDrop={()=>dropAt(index)} className="grid cursor-move gap-3 rounded-lg border p-3 lg:grid-cols-[90px_minmax(150px,1fr)_minmax(150px,1fr)_130px_180px_90px_90px_80px] lg:items-end">
-            <div><Label>Key</Label><Input value={item.menu_key} onChange={(e)=>update(item.id,{menu_key:e.target.value})}/></div>
-            <div><Label>English</Label><Input value={item.label_en} onChange={(e)=>update(item.id,{label_en:e.target.value})}/></div>
-            <div><Label>Bangla</Label><Input value={item.label_bn} onChange={(e)=>update(item.id,{label_bn:e.target.value})}/></div>
-            <div><Label>Type</Label><select className="h-10 w-full rounded-md border px-2" value={item.destination_type} onChange={(e)=>update(item.id,{destination_type:e.target.value as PublicNavigationItem["destination_type"]})}><option value="section">Section</option><option value="internal">Internal route</option><option value="external">External URL</option></select></div>
-            <div><Label>Destination</Label><Input value={item.destination_value} onChange={(e)=>update(item.id,{destination_value:e.target.value})}/></div>
-            <div className="space-y-1"><Label>Active</Label><Switch checked={Boolean(Number(item.is_active))} onCheckedChange={(checked)=>update(item.id,{is_active:checked?1:0})}/></div>
-            <div className="space-y-1"><Label>Desktop</Label><Switch checked={Boolean(Number(item.show_desktop))} onCheckedChange={(checked)=>update(item.id,{show_desktop:checked?1:0})}/></div>
-            <div className="space-y-1"><Label>Mobile</Label><Switch checked={Boolean(Number(item.show_mobile))} onCheckedChange={(checked)=>update(item.id,{show_mobile:checked?1:0})}/><div className="flex gap-1"><Button size="sm" variant="outline" disabled={index===0} onClick={()=>move(index,-1)}>↑</Button><Button size="sm" variant="outline" disabled={index===items.length-1} onClick={()=>move(index,1)}>↓</Button><Button size="sm" variant="destructive" onClick={()=>void remove(item)}>×</Button></div></div>
+          <div key={item.temp_id ?? item.id ?? item.menu_key} draggable onDragStart={()=>setDragIndex(index)} onDragOver={(event)=>event.preventDefault()} onDrop={()=>dropAt(index)} className="grid cursor-move gap-3 rounded-lg border p-3 lg:grid-cols-[90px_minmax(150px,1fr)_minmax(150px,1fr)_130px_180px_90px_90px_80px] lg:items-end">
+            <div><Label>Key</Label><Input value={item.menu_key} onChange={(e)=>update(item.temp_id ?? `db-${item.id}`,{menu_key:e.target.value})}/></div>
+            <div><Label>English</Label><Input value={item.label_en} onChange={(e)=>update(item.temp_id ?? `db-${item.id}`,{label_en:e.target.value})}/></div>
+            <div><Label>Bangla</Label><Input value={item.label_bn} onChange={(e)=>update(item.temp_id ?? `db-${item.id}`,{label_bn:e.target.value})}/></div>
+            <div><Label>Type</Label><select className="h-10 w-full rounded-md border px-2" value={item.destination_type} onChange={(e)=>update(item.temp_id ?? `db-${item.id}`,{destination_type:e.target.value as PublicNavigationItem["destination_type"]})}><option value="section">Section</option><option value="internal">Internal route</option><option value="external">External URL</option></select></div>
+            <div><Label>Destination</Label><Input value={item.destination_value} onChange={(e)=>update(item.temp_id ?? `db-${item.id}`,{destination_value:e.target.value})}/></div>
+            <div className="space-y-1"><Label>Active</Label><Switch checked={Boolean(Number(item.is_active))} onCheckedChange={(checked)=>update(item.temp_id ?? `db-${item.id}`,{is_active:checked?1:0})}/></div>
+            <div className="space-y-1"><Label>Desktop</Label><Switch checked={Boolean(Number(item.show_desktop))} onCheckedChange={(checked)=>update(item.temp_id ?? `db-${item.id}`,{show_desktop:checked?1:0})}/></div>
+            <div className="space-y-1"><Label>Mobile</Label><Switch checked={Boolean(Number(item.show_mobile))} onCheckedChange={(checked)=>update(item.temp_id ?? `db-${item.id}`,{show_mobile:checked?1:0})}/><div className="flex gap-1"><Button size="sm" variant="outline" disabled={index===0} onClick={()=>move(index,-1)}>↑</Button><Button size="sm" variant="outline" disabled={index===items.length-1} onClick={()=>move(index,1)}>↓</Button><Button size="sm" variant="destructive" onClick={()=>void remove(item)}>×</Button></div></div>
           </div>
         ))}
         <Button variant="outline" onClick={add}>Add menu item</Button>

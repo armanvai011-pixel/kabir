@@ -23,6 +23,9 @@ checkHero(!array_key_exists('backgroundType', $legacy), 'Unsupported visual fiel
 checkHero(isValidHeroDestination('#appointments'), 'Anchor destinations are valid.');
 checkHero(isValidHeroDestination('https://example.com/appointments'), 'HTTPS destinations are valid.');
 checkHero(!isValidHeroDestination('javascript:alert(1)'), 'JavaScript destinations are rejected.');
+checkHero(!isValidHeroDestination('vbscript:msgbox(1)'), 'VBScript destinations are rejected.');
+checkHero(!isValidHeroDestination('data:text/html,test'), 'Data destinations are rejected.');
+checkHero(isValidHeroDestination(''), 'Blank destinations use a safe fallback.');
 
 $userActor = heroActorFromUser([
     'session_type' => 'user',

@@ -38,4 +38,14 @@ describe("Hero schema", () => {
 		});
 		expect(validateHeroSection(hero)).toContain("cta1Destination");
 	});
+
+	it("accepts blank destinations as safe fallback values", () => {
+		expect(isSafeHeroDestination("")).toBe(true);
+		expect(isSafeHeroDestination("  ")).toBe(true);
+	});
+
+	it("rejects vbscript and malformed destinations", () => {
+		expect(isSafeHeroDestination("vbscript:msgbox(1)")).toBe(false);
+		expect(isSafeHeroDestination("https://")).toBe(false);
+	});
 });

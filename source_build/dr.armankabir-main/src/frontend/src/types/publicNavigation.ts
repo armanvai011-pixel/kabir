@@ -2,6 +2,7 @@ export type PublicDestinationType = "section" | "internal" | "external";
 
 export interface PublicNavigationItem {
   id?: number;
+  temp_id?: string;
   menu_key: string;
   label_en: string;
   label_bn: string;
@@ -38,6 +39,7 @@ export interface PublicNavigationSettings {
 export interface PublicNavigationAdminData {
   items: PublicNavigationItem[];
   settings: Record<string, unknown>;
+  draft_revision?: number;
   versions: Array<{ id: number; version_number: number; status: string; created_at: string; published_at: string | null }>;
   audit: unknown[];
 }

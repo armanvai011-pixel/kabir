@@ -14,27 +14,59 @@ const fallbackItems: PublicNavigationItem[] = [
 ];
 
 export function usePublicNavigation() {
-  const [items, setItems] = useState<PublicNavigationItem[]>(fallbackItems);
+  const [items, setItems] = useState<PublicNavigationItem[]>([]);
   const [settings, setSettings] = useState<PublicNavigationSettings | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [itemsLoading, setItemsLoading] = useState(true);
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const [itemsError, setItemsError] = useState("");
+  const [settingsError, setSettingsError] = useState("");
 
   useEffect(() => {
     let active = true;
-    void Promise.all([publicNavigationService.list(), publicNavigationService.settings()])
-      .then(([menu, action]) => {
+    if (new URLSearchParams(window.location.search).get("nav_preview") === "1") {
+      try {
+        const preview = JSON.parse(sessionStorage.getItem("publicNavigationDraftPreview") ?? "null") as { items?: PublicNavigationItem[]; settings?: PublicNavigationSettings } | null;
+        if (preview) {
+          setItems(Array.isArray(preview.items) ? preview.items : []);
+          setSettings(preview.settings ?? null);
+          setItemsLoading(false);
+          setSettingsLoading(false);
+          return () => { active = false; };
+        }
+      } catch {
+        // Ignore malformed preview state and continue to the published API.
+      }
+    }
+    void publicNavigationService.list()
+      .then((menu) => {
         if (!active) return;
-        setItems(menu.items?.length ? menu.items : fallbackItems);
-        setSettings(action.settings);
-        setError("");
+        setItems(Array.isArray(menu.items) ? menu.items : []);
+        setItemsError("");
       })
       .catch((cause) => {
         if (!active) return;
-        setError(cause instanceof Error ? cause.message : "Could not load public navigation.");
+        setItems(fallbackItems);
+        setItemsError("Could not load the configured navigation.");
       })
-      .finally(() => active && setLoading(false));
+      .finally(() => { if (active) setItemsLoading(false); });
+
+    void publicNavigationService.settings()
+      .then((action) => {
+        if (!active) return;
+        setSettings(action.settings);
+        setSettingsError("");
+      })
+      .catch((cause) => {
+        if (!active) return;
+        setSettings(null);
+        setSettingsError("Could not load navigation actions.");
+      })
+      .finally(() => { if (active) setSettingsLoading(false); });
+
     return () => { active = false; };
   }, []);
 
-  return { items, settings, loading, error };
+  const loading = itemsLoading || settingsLoading;
+  const error = [itemsError, settingsError].filter(Boolean).join(" ");
+  return { items, settings, loading, itemsLoading, settingsLoading, error };
 }

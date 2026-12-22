@@ -10,6 +10,18 @@ handleCors();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $action = trim((string) getParam('action', ''));
 $db = Database::getInstance();
+$heroLockName = 'hero_section_lifecycle';
+$heroLockAcquired = false;
+
+function releaseHeroLifecycleLock(PDO $db, string $lockName): void
+{
+    try {
+        $stmt = $db->prepare('SELECT RELEASE_LOCK(:lock_name)');
+        $stmt->execute([':lock_name' => $lockName]);
+    } catch (Throwable $e) {
+        error_log('Could not release Hero lifecycle lock: ' . $e->getMessage());
+    }
+}
 
 function requireHeroAdministrator(): array
 {
@@ -207,6 +219,19 @@ $legacyUserId = heroUserIdForLegacyFk($user);
 
 try {
     $db->beginTransaction();
+    $lockStmt = $db->prepare('SELECT GET_LOCK(:lock_name, 10)');
+    $lockStmt->execute([':lock_name' => $heroLockName]);
+    $heroLockAcquired = ((int) $lockStmt->fetchColumn()) === 1;
+    if (!$heroLockAcquired) {
+        $db->rollBack();
+        errorResponse('The Hero is currently being updated. Please retry.', 503);
+    }
+    $db->prepare(
+        "SELECT setting_key FROM site_settings
+         WHERE setting_key IN ('siteConfig','heroDraft')
+         ORDER BY setting_key FOR UPDATE"
+    )->execute();
+    $db->prepare('SELECT id FROM hero_section_versions ORDER BY id FOR UPDATE')->execute();
     $content = loadFrontPageContent($db);
     $siteConfig = $content['siteConfig'];
     $published = heroConfigForStorage($siteConfig['heroSection'] ?? defaultFrontPageConfig()['heroSection']);
@@ -222,13 +247,14 @@ try {
             }
         }
         unset($patch['published']);
-        $validated = validateHeroConfig($patch);
-        $next = mergeFrontPageContent($draft, $validated);
+        $merged = mergeFrontPageContent($draft, $patch);
+        $next = validateHeroConfig($merged);
         $next['revision'] = (int) $draft['revision'] + 1;
         $next['updated_at'] = date('Y-m-d H:i:s');
         saveFrontPageSetting($db, 'heroDraft', $next, $legacyUserId, $actor['actor_type'], $actor['actor_id']);
         heroAudit($db, $actor, 'save_draft', $draft, $next, ['revision' => $next['revision']]);
         $db->commit();
+        releaseHeroLifecycleLock($db, $heroLockName);
         successResponse(['hero' => heroConfigForClient($next)], 'Hero draft saved');
     }
 
@@ -274,6 +300,7 @@ try {
             'revision' => $next['revision'],
         ]);
         $db->commit();
+        releaseHeroLifecycleLock($db, $heroLockName);
         successResponse([
             'hero' => heroConfigForClient($next),
             'version' => ['id' => $versionId, 'version_number' => $versionNumber],
@@ -295,6 +322,7 @@ try {
         saveFrontPageSetting($db, 'heroDraft', $nextDraft, $legacyUserId, $actor['actor_type'], $actor['actor_id']);
         heroAudit($db, $actor, 'unpublish', $published, $next, ['revision' => $next['revision']]);
         $db->commit();
+        releaseHeroLifecycleLock($db, $heroLockName);
         successResponse(['hero' => heroConfigForClient($next)], 'Hero unpublished');
     }
 
@@ -308,6 +336,7 @@ try {
         saveFrontPageSetting($db, 'heroDraft', $next, $legacyUserId, $actor['actor_type'], $actor['actor_id']);
         heroAudit($db, $actor, 'reset_draft', $draft, $next, ['revision' => $next['revision']]);
         $db->commit();
+        releaseHeroLifecycleLock($db, $heroLockName);
         successResponse(['hero' => heroConfigForClient($next)], 'Hero draft reset to defaults');
     }
 
@@ -341,6 +370,7 @@ try {
             'revision' => $next['revision'],
         ]);
         $db->commit();
+        releaseHeroLifecycleLock($db, $heroLockName);
         successResponse([
             'hero' => heroConfigForClient($next),
             'restored_version' => (int) $row['version_number'],
@@ -351,6 +381,9 @@ try {
 } catch (Throwable $e) {
     if ($db->inTransaction()) {
         $db->rollBack();
+    }
+    if ($heroLockAcquired) {
+        releaseHeroLifecycleLock($db, $heroLockName);
     }
     if ($e instanceof ApiError) {
         throw $e;

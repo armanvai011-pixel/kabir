@@ -7,16 +7,24 @@ $user = publicNavigationAdmin();
 $input = getJsonInput();
 try {
     $db = Database::getInstance();
-    ensurePublicNavigationSchema($db);
+    ensurePublicNavigationDraft($db, (int)$user['id']);
     $items = $input['items'] ?? null;
     $settings = $input['settings'] ?? null;
     if (!is_array($items) || count($items) > 100) errorResponse('Navigation items are invalid.', 422);
     if (!is_array($settings)) errorResponse('Navigation settings are required.', 422);
 
+    $expectedRevision = filter_var($input['revision'] ?? null, FILTER_VALIDATE_INT);
+    $revisionRow = $db->query('SELECT draft_revision FROM public_navigation_state WHERE id=1')->fetchColumn();
+    $revision = $revisionRow !== false ? (int)$revisionRow : 0;
+    if ($expectedRevision !== false && $expectedRevision !== null && $expectedRevision !== $revision) {
+        errorResponse('Navigation draft changed elsewhere. Refresh and retry.', 409);
+    }
+
     $db->beginTransaction();
     $seen = [];
-    $update = $db->prepare('UPDATE public_navigation_items SET menu_key=:key,label_en=:en,label_bn=:bn,destination_type=:type,destination_value=:value,display_order=:order,is_active=:active,show_desktop=:desktop,show_mobile=:mobile,updated_at=CURRENT_TIMESTAMP WHERE id=:id');
-    $insert = $db->prepare('INSERT INTO public_navigation_items (menu_key,label_en,label_bn,destination_type,destination_value,display_order,is_active,show_desktop,show_mobile) VALUES (:key,:en,:bn,:type,:value,:order,:active,:desktop,:mobile)');
+    $update = $db->prepare('UPDATE public_navigation_draft_items SET menu_key=:key,label_en=:en,label_bn=:bn,destination_type=:type,destination_value=:value,display_order=:order,is_active=:active,show_desktop=:desktop,show_mobile=:mobile,updated_at=CURRENT_TIMESTAMP WHERE id=:id');
+    $insert = $db->prepare('INSERT INTO public_navigation_draft_items (menu_key,label_en,label_bn,destination_type,destination_value,display_order,is_active,show_desktop,show_mobile) VALUES (:key,:en,:bn,:type,:value,:order,:active,:desktop,:mobile)');
+    $submittedIds = [];
     foreach (array_values($items) as $index => $item) {
         if (!is_array($item)) errorResponse('Invalid navigation item.', 422);
         $key = strtolower(trim((string)($item['menu_key'] ?? '')));
@@ -36,31 +44,37 @@ try {
             ':mobile'=>((int)($item['show_mobile'] ?? 1)) ? 1 : 0,
         ];
         if (!empty($item['id'])) {
-            $params[':id']=(int)$item['id'];
+            $id = filter_var($item['id'], FILTER_VALIDATE_INT);
+            if ($id === false || $id < 1) errorResponse('Invalid navigation item ID.',422);
+            $params[':id']=$id;
+            $submittedIds[]=$id;
             $update->execute($params);
+            if ($update->rowCount() === 0) {
+                $exists = $db->prepare('SELECT 1 FROM public_navigation_draft_items WHERE id=:id');
+                $exists->execute([':id'=>$id]);
+                if (!$exists->fetchColumn()) errorResponse('Navigation item no longer exists in the draft.',409);
+            }
         } else {
             $insert->execute($params);
         }
     }
+    $db->exec('DELETE FROM public_navigation_draft_items WHERE id NOT IN (' . ($submittedIds ? implode(',', array_map('intval',$submittedIds)) : '0') . ')');
 
-    $allowedSettings = array_keys(publicNavigationSettingsDefaults());
-    $updateSetting = $db->prepare('UPDATE public_navigation_settings SET setting_value=:value,updated_by=:by,updated_at=CURRENT_TIMESTAMP WHERE setting_key=:key');
-    $insertSetting = $db->prepare('INSERT INTO public_navigation_settings (setting_key,setting_value,updated_by) VALUES (:key,:value,:by)');
-    foreach ($allowedSettings as $key) {
-        $raw = $settings[$key] ?? publicNavigationSettingsDefaults()[$key];
-        if (str_ends_with($key, '_enabled')) $value = $raw ? '1' : '0';
-        else $value = is_string($raw) ? trim($raw) : '';
-        if (str_contains($key, 'phone') || str_contains($key, 'whatsapp')) {
-            if ($value !== '' && !preg_match('/^\+?[0-9]{7,20}$/', $value)) throw new InvalidArgumentException('Invalid emergency phone number.');
-        }
-        $params = [':key'=>$key, ':value'=>$value, ':by'=>(int)$user['id']];
-        $updateSetting->execute($params);
-        if ($updateSetting->rowCount() === 0) $insertSetting->execute($params);
-    }
-    $db->commit();
+    $normalizedSettings = validatePublicNavigationSettings($settings);
+    $upsertSetting = $db->prepare('INSERT INTO public_navigation_draft_settings (setting_key,setting_value,updated_by) VALUES (:key,:value,:by)
+      ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value),updated_by=VALUES(updated_by),updated_at=CURRENT_TIMESTAMP');
+    foreach ($normalizedSettings as $key=>$value) $upsertSetting->execute([':key'=>$key,':value'=>$value,':by'=>(int)$user['id']]);
+
+    $nextRevision = $revision + 1;
+    $state = $db->prepare('UPDATE public_navigation_state SET draft_revision=:revision,updated_at=CURRENT_TIMESTAMP WHERE id=1');
+    $state->execute([':revision'=>$nextRevision]);
     $auditStmt = $db->prepare('INSERT INTO public_navigation_audit (admin_id,action,entity_type,entity_id,old_value,new_value) VALUES (:admin,:action,:entity,:entity_id,:old,:new)');
-    $auditStmt->execute([':admin'=>(int)$user['id'],':action'=>'draft_save',':entity'=>'public_navigation',':entity_id'=>null,':old'=>null,':new'=>json_encode(['items'=>$items,'settings'=>$settings],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)]);
-    successResponse(['saved'=>true], 'Public navigation draft saved.');
+    $auditStmt->execute([
+        ':admin'=>(int)$user['id'],':action'=>'draft_save',':entity'=>'public_navigation',':entity_id'=>null,
+        ':old'=>null,':new'=>json_encode(['revision'=>$nextRevision,'items'=>$items,'settings'=>$normalizedSettings],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)
+    ]);
+    $db->commit();
+    successResponse(['saved'=>true,'revision'=>$nextRevision], 'Public navigation draft saved.');
 } catch (InvalidArgumentException $e) {
     if ($db->inTransaction()) $db->rollBack();
     errorResponse($e->getMessage(), 422);

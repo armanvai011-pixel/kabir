@@ -61,11 +61,9 @@ function heroConfigForClient(array $config): array
 
 function validateHeroConfig(array $config): array
 {
+    $complete = heroConfigForStorage($config);
     foreach (heroConfigFields() as $field => $rule) {
-        if (!array_key_exists($field, $config)) {
-            continue;
-        }
-        $value = $config[$field];
+        $value = $complete[$field] ?? null;
         if ($rule['type'] === 'enum') {
             if (!is_string($value) || !in_array($value, $rule['values'], true)) {
                 errorResponse('Invalid value for ' . $field . '.', 422);
@@ -92,7 +90,7 @@ function validateHeroConfig(array $config): array
             errorResponse($field . ' must be a safe HTTP(S), relative, or anchor URL.', 422);
         }
     }
-    return heroConfigForStorage($config);
+    return $complete;
 }
 
 function isValidHeroDestination(string $destination): bool

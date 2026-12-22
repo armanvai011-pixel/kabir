@@ -5,7 +5,6 @@ handleCors();
 requireMethod('GET');
 try {
     $db = Database::getInstance();
-    ensurePublicNavigationSchema($db);
     $stmt = $db->prepare('SELECT id,menu_key,label_en,label_bn,destination_type,destination_value,display_order,show_desktop,show_mobile,created_at,updated_at
       FROM public_navigation_items
       WHERE is_active=1 ORDER BY display_order ASC, id ASC');

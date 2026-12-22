@@ -56,6 +56,57 @@ CREATE TABLE IF NOT EXISTS public_navigation_audit (
   KEY ix_public_navigation_audit_entity (entity_type, entity_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS public_navigation_draft_items (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  menu_key VARCHAR(100) NOT NULL,
+  label_en VARCHAR(150) NOT NULL,
+  label_bn VARCHAR(150) NOT NULL,
+  destination_type VARCHAR(20) NOT NULL,
+  destination_value VARCHAR(1000) NOT NULL,
+  display_order INT NOT NULL DEFAULT 0,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  show_desktop TINYINT(1) NOT NULL DEFAULT 1,
+  show_mobile TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_public_navigation_draft_menu_key (menu_key),
+  KEY ix_public_navigation_draft_order (display_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS public_navigation_draft_settings (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  setting_key VARCHAR(100) NOT NULL,
+  setting_value TEXT NULL,
+  updated_by BIGINT UNSIGNED NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_public_navigation_draft_setting_key (setting_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS public_navigation_state (
+  id TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  draft_revision INT UNSIGNED NOT NULL DEFAULT 0,
+  published_version_id BIGINT UNSIGNED NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  CONSTRAINT chk_public_navigation_single_state CHECK (id = 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO public_navigation_state (id,draft_revision,published_version_id)
+VALUES (1,0,NULL);
+
+INSERT IGNORE INTO public_navigation_draft_items
+  (menu_key,label_en,label_bn,destination_type,destination_value,display_order,is_active,show_desktop,show_mobile)
+SELECT menu_key,label_en,label_bn,destination_type,destination_value,display_order,is_active,show_desktop,show_mobile
+FROM public_navigation_items
+WHERE NOT EXISTS (SELECT 1 FROM public_navigation_draft_items);
+
+INSERT IGNORE INTO public_navigation_draft_settings (setting_key,setting_value)
+SELECT setting_key,setting_value
+FROM public_navigation_settings
+WHERE NOT EXISTS (SELECT 1 FROM public_navigation_draft_settings);
+
 INSERT IGNORE INTO public_navigation_items
   (menu_key,label_en,label_bn,destination_type,destination_value,display_order,is_active,show_desktop,show_mobile)
 VALUES

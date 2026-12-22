@@ -17,6 +17,30 @@ interface Props {
 	className?: string;
 }
 
+export function runHeroDestination(
+	destination: string | undefined,
+	onEmergency?: () => void,
+	preview = false,
+): void {
+	if (preview) return;
+	const value = destination?.trim() ?? "";
+	if (!value || value === "#emergency" || !isSafeHeroDestination(value)) {
+		onEmergency?.();
+		return;
+	}
+	if (value.startsWith("#")) {
+		const element = document.querySelector(value);
+		if (element) element.scrollIntoView({ behavior: "smooth" });
+		else onEmergency?.();
+		return;
+	}
+	if (value.startsWith("/") || value.startsWith("./") || value.startsWith("?")) {
+		window.location.assign(value);
+		return;
+	}
+	window.open(value, "_blank", "noopener,noreferrer");
+}
+
 function DoctorIllustration({ language }: { language: "en" | "bn" }) {
 	return (
 		<svg
@@ -183,6 +207,10 @@ export default function HeroPresentation({
 		hero.cta1Destination && isSafeHeroDestination(hero.cta1Destination)
 			? hero.cta1Destination
 			: "#appointments";
+	const emergencyDestination =
+		hero.cta2Destination && isSafeHeroDestination(hero.cta2Destination)
+			? hero.cta2Destination
+			: "#emergency";
 	const copy = {
 		badge:
 			(isBangla ? hero.introBadgeBn : hero.introBadgeEn) ||
@@ -307,7 +335,7 @@ export default function HeroPresentation({
 							</a>
 							<button
 								type="button"
-								onClick={preview ? undefined : onEmergency}
+								onClick={() => runHeroDestination(emergencyDestination, onEmergency, preview)}
 								className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-2 border-red-300 bg-white/90 px-7 py-3 text-sm font-bold text-red-600 shadow-sm backdrop-blur-sm transition-[background-color,transform,border-color] hover:-translate-y-0.5 hover:border-red-400 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 sm:text-base"
 								data-ocid="hero.emergency.button"
 							>
