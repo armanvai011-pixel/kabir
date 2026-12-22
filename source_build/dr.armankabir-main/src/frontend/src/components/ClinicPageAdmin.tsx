@@ -10,6 +10,7 @@ import {
 	type ClinicPageContent,
 	type ClinicPageSection,
 	EMPTY_CLINIC_PAGE,
+	normalizeClinicPage,
 	type PublicContentDocument,
 	type PublicContentVersion,
 	publicContentService,
@@ -60,6 +61,11 @@ export default function ClinicPageAdmin() {
 	const [saving, setSaving] = useState(false);
 	const [publishing, setPublishing] = useState(false);
 	const [preview, setPreview] = useState(false);
+	const [previewTarget, setPreviewTarget] = useState<"homepage"|"full">("full");
+	const [previewLanguage, setPreviewLanguage] = useState<"en"|"bn">("en");
+	const [previewMobile, setPreviewMobile] = useState(false);
+	const [selectedVersion, setSelectedVersion] = useState<PublicContentVersion<ClinicPageContent> | null>(null);
+	const [restoring, setRestoring] = useState(false);
 
 	useEffect(() => {
 		let active = true;
@@ -76,9 +82,11 @@ export default function ClinicPageAdmin() {
 				setGalleryImages(galleryResult.images);
 				setDraft(
 					clonePage(
-						adminResult.draft?.content ??
-							adminResult.published?.content ??
-							EMPTY_CLINIC_PAGE,
+						normalizeClinicPage(
+							adminResult.draft?.content ??
+								adminResult.published?.content ??
+								EMPTY_CLINIC_PAGE,
+						),
 					),
 				);
 			} catch (error) {
@@ -128,6 +136,7 @@ export default function ClinicPageAdmin() {
 	};
 
 	const saveDraft = async () => {
+		if (saving || publishing) return;
 		setSaving(true);
 		try {
 			const result = await publicContentService.saveClinicDraft(
@@ -135,6 +144,7 @@ export default function ClinicPageAdmin() {
 				document?.revision,
 			);
 			setDocument(result.draft);
+			setDraft(clonePage(normalizeClinicPage(result.draft.content)));
 			toast.success("Clinic page draft saved.");
 		} catch (error) {
 			toast.error(
@@ -148,6 +158,7 @@ export default function ClinicPageAdmin() {
 	};
 
 	const publish = async () => {
+		if (saving || publishing) return;
 		if (!document) {
 			toast.error("Save the draft before publishing.");
 			return;
@@ -159,16 +170,10 @@ export default function ClinicPageAdmin() {
 			);
 			setPublished(result.published);
 			setDocument(result.draft);
-			setVersions((current) => [
-				{
-					id: result.published.id,
-					version_number: current[0]?.version_number + 1 || 1,
-					content: result.published.content,
-					published_by: null,
-					published_at: result.published.published_at ?? "",
-				},
-				...current,
-			]);
+			setDraft(clonePage(normalizeClinicPage(result.draft.content)));
+			const refreshed = await publicContentService.clinicAdmin();
+			setPublished(refreshed.published);
+			setVersions(refreshed.versions);
 			toast.success("Clinic page published.");
 		} catch (error) {
 			toast.error(
@@ -178,6 +183,23 @@ export default function ClinicPageAdmin() {
 			);
 		} finally {
 			setPublishing(false);
+		}
+	};
+
+	const restoreVersion = async (version: PublicContentVersion<ClinicPageContent>) => {
+		if (restoring || saving || publishing) return;
+		if (!window.confirm(`Restore clinic version ${version.version_number} into the draft? The published page will not change.`)) return;
+		setRestoring(true);
+		try {
+			const result = await publicContentService.restoreClinicVersion(version.id, document?.revision ?? 0);
+			setDocument(result.draft);
+			setDraft(clonePage(normalizeClinicPage(result.draft.content)));
+			setSelectedVersion(null);
+			toast.success(`Clinic version ${version.version_number} restored as a draft.`);
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : "Could not restore clinic version.");
+		} finally {
+			setRestoring(false);
 		}
 	};
 
@@ -234,6 +256,22 @@ export default function ClinicPageAdmin() {
 								/>
 								Publish this page when it is published
 							</label>
+							<label className="flex items-center gap-2 text-sm">
+								<input
+									type="checkbox"
+									checked={draft.homepageVisible === true}
+									onChange={(event) => updatePage({ homepageVisible: event.target.checked })}
+								/>
+								Show homepage clinic preview
+							</label>
+							<div className="grid gap-3 sm:grid-cols-2">
+								<div><Label>Homepage heading (English)</Label><Input value={draft.homepageHeadingEn ?? ""} onChange={(event)=>updatePage({homepageHeadingEn:event.target.value})}/></div>
+								<div><Label>Homepage heading (Bangla)</Label><Input lang="bn" value={draft.homepageHeadingBn ?? ""} onChange={(event)=>updatePage({homepageHeadingBn:event.target.value})}/></div>
+							</div>
+							<div className="grid gap-3 sm:grid-cols-2">
+								<div><Label>Homepage description (English)</Label><Textarea rows={3} value={draft.homepageDescriptionEn ?? ""} onChange={(event)=>updatePage({homepageDescriptionEn:event.target.value})}/></div>
+								<div><Label>Homepage description (Bangla)</Label><Textarea rows={3} lang="bn" value={draft.homepageDescriptionBn ?? ""} onChange={(event)=>updatePage({homepageDescriptionBn:event.target.value})}/></div>
+							</div>
 							<div className="grid gap-3 sm:grid-cols-2">
 								<div>
 									<Label>Page title (English)</Label>
@@ -253,6 +291,40 @@ export default function ClinicPageAdmin() {
 											updatePage({ pageTitleBn: event.target.value })
 										}
 									/>
+								</div>
+							</div>
+							<div className="space-y-2">
+								<Label>Homepage preview sections</Label>
+								<div className="flex flex-wrap gap-2">
+									{(["facilities","services","patient_care","introduction"] as const).map((type) => {
+										const checked=(draft.homepageSectionTypes ?? []).includes(type);
+										return (
+											<label key={type} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs">
+												<input type="checkbox" checked={checked} onChange={(event)=>{
+													const current=draft.homepageSectionTypes ?? [];
+													updatePage({homepageSectionTypes:event.target.checked ? [...current,type] : current.filter((item)=>item!==type)});
+												}} />
+												{sectionLabels[type]}
+											</label>
+										);
+									})}
+								</div>
+							</div>
+							<div className="space-y-2">
+								<Label>Homepage published photographs (maximum 6)</Label>
+								<div className="grid grid-cols-3 gap-2">
+									{galleryImages.slice(0,24).map((image)=> {
+										const id=Number(image.id);
+										const checked=(draft.homepageGalleryImageIds ?? []).includes(id);
+										return (
+											<button type="button" key={image.id} aria-pressed={checked} onClick={()=>{
+												const current=draft.homepageGalleryImageIds ?? [];
+												updatePage({homepageGalleryImageIds:checked ? current.filter((item)=>item!==id) : [...current,id].slice(0,6)});
+											}} className={`overflow-hidden rounded-lg border ${checked?"ring-2 ring-teal-600":"opacity-70"}`}>
+												<img src={image.thumbnail_url||image.image_url||""} alt={image.alt_text||image.caption||image.title} className="aspect-square w-full object-cover"/>
+											</button>
+										);
+									})}
 								</div>
 							</div>
 							<div className="grid gap-3 sm:grid-cols-2">
@@ -293,12 +365,27 @@ export default function ClinicPageAdmin() {
 							) : (
 								<ul className="space-y-2 text-sm">
 									{versions.map((version) => (
-										<li key={version.id} className="rounded-xl border p-3">
-											Version {version.version_number} ·{" "}
-											{new Date(version.published_at).toLocaleString()}
+										<li key={version.id} className="space-y-2 rounded-xl border p-3">
+											<button type="button" className="w-full text-left" onClick={()=>setSelectedVersion(version)}>
+												<strong>Version {version.version_number}</strong>
+												<span className="block text-muted-foreground">{new Date(version.published_at).toLocaleString()}</span>
+											</button>
 										</li>
 									))}
 								</ul>
+							)}
+							{selectedVersion && (
+								<div className="mt-4 space-y-3">
+									<p className="text-sm font-semibold">Version {selectedVersion.version_number} preview</p>
+									<ClinicPage
+										previewContent={normalizeClinicPage(selectedVersion.content)}
+										previewImages={galleryImages.filter((image)=>
+											normalizeClinicPage(selectedVersion.content).sections
+												.some((section)=>section.galleryImageIds.includes(Number(image.id))),
+										)}
+									/>
+									<Button size="sm" disabled={restoring} onClick={()=>void restoreVersion(selectedVersion)}>{restoring?"Restoring…":"Restore as draft"}</Button>
+								</div>
 							)}
 						</CardContent>
 					</Card>
@@ -322,10 +409,43 @@ export default function ClinicPageAdmin() {
 			{preview && (
 				<section className="overflow-hidden rounded-3xl border shadow-lg">
 					<div className="border-b bg-muted/40 px-4 py-3 text-sm font-medium">
-						Complete page preview
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<span>{previewTarget==="homepage"?"Homepage preview":"Complete page preview"} · Draft (not published)</span>
+							<div className="flex gap-2">
+								<Button size="sm" variant={previewTarget==="homepage"?"default":"outline"} onClick={()=>setPreviewTarget("homepage")}>Homepage</Button>
+								<Button size="sm" variant={previewTarget==="full"?"default":"outline"} onClick={()=>setPreviewTarget("full")}>Full page</Button>
+								<Button size="sm" variant={previewLanguage==="en"?"default":"outline"} onClick={()=>setPreviewLanguage("en")}>English</Button>
+								<Button size="sm" variant={previewLanguage==="bn"?"default":"outline"} onClick={()=>setPreviewLanguage("bn")}>Bangla</Button>
+								<Button size="sm" variant={previewMobile?"default":"outline"} onClick={()=>setPreviewMobile((value)=>!value)}>{previewMobile?"Mobile":"Desktop"}</Button>
+							</div>
+						</div>
 					</div>
-					<div className="max-h-[75vh] overflow-auto">
-						<ClinicPage previewContent={draft} previewImages={previewImages} />
+					<div className={previewMobile?"mx-auto max-w-[390px] overflow-hidden":"overflow-hidden"}>
+						{previewTarget==="full" ? (
+							<div className="max-h-[75vh] overflow-auto">
+								<ClinicPage previewContent={draft} previewImages={previewImages} />
+							</div>
+						) : (
+							<div className="border-y border-teal-100 bg-white px-4 py-8 sm:px-6">
+								<div className="mx-auto max-w-6xl rounded-3xl bg-gradient-to-r from-sky-50 to-teal-50 p-6">
+									<p className="text-sm font-semibold uppercase tracking-[0.16em] text-teal-700">Inside Our Clinic · Draft</p>
+									<h2 className="mt-2 font-display text-2xl font-bold text-slate-900">
+										{previewLanguage==="bn" ? draft.homepageHeadingBn||draft.homepageHeadingEn||draft.pageTitleBn||draft.pageTitleEn : draft.homepageHeadingEn||draft.homepageHeadingBn||draft.pageTitleEn||draft.pageTitleBn}
+									</h2>
+									<p className="mt-3 text-sm leading-7 text-slate-600">
+										{previewLanguage==="bn" ? draft.homepageDescriptionBn||draft.homepageDescriptionEn||draft.introBn||draft.introEn : draft.homepageDescriptionEn||draft.homepageDescriptionBn||draft.introEn||draft.introBn}
+									</p>
+									<div className="mt-4 grid gap-2 sm:grid-cols-3">
+										{draft.sections.filter((section)=>section.visible && (draft.homepageSectionTypes??[]).includes(section.type)).slice(0,3).map((section)=>(
+											<div key={section.type} className="rounded-2xl border border-sky-100 bg-white p-3 text-sm">
+												<strong>{previewLanguage==="bn"?section.headingBn||section.headingEn:section.headingEn||section.headingBn}</strong>
+												<p className="mt-1 text-xs text-slate-500">{previewLanguage==="bn"?section.descriptionBn||section.descriptionEn:section.descriptionEn||section.descriptionBn}</p>
+											</div>
+										))}
+									</div>
+								</div>
+							</div>
+						)}
 					</div>
 				</section>
 			)}

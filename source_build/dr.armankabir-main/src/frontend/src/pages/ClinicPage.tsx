@@ -12,6 +12,7 @@ import {
 	type ClinicPageContent,
 	type ClinicPageSection,
 	publicContentService,
+	normalizeClinicPage,
 } from "@/services/publicContent";
 import {
 	ArrowRight,
@@ -127,6 +128,7 @@ function ClinicSection({
 									src={image.image_url ?? image.thumbnail_url ?? ""}
 									alt={image.alt_text || image.caption || image.title}
 									className="aspect-[4/3] w-full object-cover"
+									onError={(event)=>{event.currentTarget.style.display="none";}}
 								/>
 								{(image.caption || image.caption_bn) && (
 									<figcaption className="p-4 text-sm text-slate-600">
@@ -165,7 +167,7 @@ export default function ClinicPage({
 	useEffect(() => {
 		if (previewContent) {
 			let active = true;
-			setPage(previewContent);
+			setPage(normalizeClinicPage(previewContent));
 			setImages(previewImages ?? []);
 			void doctorProfileService
 				.publicList()
@@ -191,7 +193,7 @@ export default function ClinicPage({
 			try {
 				const result = await publicContentService.loadClinicPage();
 				if (!active) return;
-				setPage(result.page);
+				setPage(result.page ? normalizeClinicPage(result.page) : null);
 				const ids = Array.from(
 					new Set(
 						(result.page?.sections ?? []).flatMap(

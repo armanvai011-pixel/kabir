@@ -7,19 +7,20 @@
  * Backend: PHP/MySQL via cPanel
  */
 
+import AboutPresentation from "@/components/AboutPresentation";
 import AdminFrontPagePanel from "@/components/AdminFrontPagePanel";
 import AdminVideoLibrary from "@/components/AdminVideoLibrary";
 import EmergencyConsultationModal from "@/components/EmergencyConsultationModal";
 import FloatingMedicalCalculator from "@/components/FloatingMedicalCalculator";
+import HeroPresentation, {
+	runHeroDestination,
+} from "@/components/HeroPresentation";
 import HomepageAnnouncement from "@/components/HomepageAnnouncement";
 import HomepageFooter from "@/components/HomepageFooter";
 import MedicalVideoLibrary from "@/components/MedicalVideoLibrary";
 import PrescriptionPDFManager from "@/components/PrescriptionPDFManager";
 import TestimonialsSection from "@/components/TestimonialsSection";
-import HeroPresentation, { runHeroDestination } from "@/components/HeroPresentation";
 import PublicNavbar from "@/components/public-navigation/PublicNavbar";
-import { normalizeHeroSection } from "@/services/heroSchema";
-import { useLanguage } from "@/i18n/LanguageProvider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,14 +53,23 @@ import { doctors } from "@/data/doctorsData";
 import type { DoctorKey } from "@/data/doctorsData";
 import { useDoctorContent } from "@/hooks/useDoctorContent";
 import { useSiteConfig } from "@/hooks/useSiteConfig";
+import { useLanguage } from "@/i18n/LanguageProvider";
 import { get } from "@/lib/apiClient";
 import { storage } from "@/lib/storageAdapter";
 import { appointmentService } from "@/services/appointments";
-import { doctorProfileService, type DoctorProfile } from "@/services/doctorProfiles";
 import {
-  publicContentService,
+	type DoctorProfile,
+	doctorProfileService,
+} from "@/services/doctorProfiles";
+import { normalizeHeroSection } from "@/services/heroSchema";
+import {
   type AboutContent,
+	type ClinicPageContent,
+	publicContentService,
 } from "@/services/publicContent";
+import { normalizeAboutContent } from "@/services/publicContent";
+import { normalizeClinicPage } from "@/services/publicContent";
+import type { ClinicGalleryImage } from "@/services/clinicGallery";
 import {
   AlertTriangle,
   Award,
@@ -3068,13 +3078,16 @@ export default function LandingPage({
     error: siteConfigError,
   } = useSiteConfig();
 
-  const heroDraftPreview = isAdmin
-    && canManageHero
-    && new URLSearchParams(window.location.search).get("hero_preview") === "1";
+	const heroDraftPreview =
+		isAdmin &&
+		canManageHero &&
+		new URLSearchParams(window.location.search).get("hero_preview") === "1";
   let previewHero = siteConfig.heroSection;
   if (heroDraftPreview) {
     try {
-      const stored = JSON.parse(sessionStorage.getItem("heroFullDraftPreview") ?? "null");
+			const stored = JSON.parse(
+				sessionStorage.getItem("heroFullDraftPreview") ?? "null",
+			);
       if (stored) previewHero = normalizeHeroSection(stored);
     } catch {
       previewHero = siteConfig.heroSection;
@@ -3084,7 +3097,11 @@ export default function LandingPage({
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [publishedDoctors, setPublishedDoctors] = useState<DoctorProfile[]>([]);
   const [publishedDoctorsError, setPublishedDoctorsError] = useState("");
-  const [publishedAbout, setPublishedAbout] = useState<AboutContent | null>(null);
+	const [publishedAbout, setPublishedAbout] = useState<AboutContent | null>(
+		null,
+	);
+	const [publishedClinic, setPublishedClinic] = useState<ClinicPageContent | null>(null);
+	const [publishedClinicImages, setPublishedClinicImages] = useState<ClinicGalleryImage[]>([]);
   const [editProfileKey, setEditProfileKey] = useState<DoctorKey | null>(null);
   type ChamberForm = {
     id: string;
@@ -3104,10 +3121,44 @@ export default function LandingPage({
     void publicContentService
       .loadAbout()
       .then((result) => {
-        if (active) setPublishedAbout(result.about);
+				if (active) setPublishedAbout(normalizeAboutContent(result.about));
       })
       .catch(() => {
         if (active) setPublishedAbout(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    void publicContentService
+      .loadClinicPage()
+      .then(async (result) => {
+        if (!active) return;
+        const page = result.page ? normalizeClinicPage(result.page) : null;
+        setPublishedClinic(page);
+        if (!page?.visible || !page.homepageVisible) {
+          setPublishedClinicImages([]);
+          return;
+        }
+        const ids = page.homepageGalleryImageIds ?? [];
+        if (ids.length === 0) {
+          setPublishedClinicImages([]);
+          return;
+        }
+        try {
+          const gallery = await publicContentService.selectedGalleryImages(ids);
+          if (active) setPublishedClinicImages(gallery.images);
+        } catch {
+          if (active) setPublishedClinicImages([]);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setPublishedClinic(null);
+          setPublishedClinicImages([]);
+        }
       });
     return () => {
       active = false;
@@ -3135,7 +3186,9 @@ export default function LandingPage({
     if (!window.location.hash) return;
     const id = window.location.hash.slice(1);
     const timer = window.setTimeout(() => {
-      document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+			document
+				.getElementById(id)
+				?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 300);
     return () => window.clearTimeout(timer);
   }, []);
@@ -3222,12 +3275,15 @@ export default function LandingPage({
       toast.error("Please fill in all required fields.");
       return;
     }
-    toast.error("Hospital admission requests must use the staff admission workflow.");
+		toast.error(
+			"Hospital admission requests must use the staff admission workflow.",
+		);
   };
 
   useEffect(() => {
     let active = true;
-    doctorProfileService.publicList()
+		doctorProfileService
+			.publicList()
       .then((result) => {
         if (active) {
           setPublishedDoctorsError("");
@@ -3237,29 +3293,40 @@ export default function LandingPage({
       .catch((error) => {
         if (active) {
           setPublishedDoctors([]);
-          setPublishedDoctorsError(error instanceof Error ? error.message : "Could not load doctor profiles.");
+					setPublishedDoctorsError(
+						error instanceof Error
+							? error.message
+							: "Could not load doctor profiles.",
+					);
         }
       });
-    return () => { active = false; };
+		return () => {
+			active = false;
+		};
   }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (window.location.pathname === "/Appointments") {
       window.requestAnimationFrame(() => {
-        document.getElementById("appointments")?.scrollIntoView({ behavior: "smooth" });
+				document
+					.getElementById("appointments")
+					?.scrollIntoView({ behavior: "smooth" });
       });
     }
   }, []);
 
   useEffect(() => {
     if (typeof window === "undefined" || publishedDoctors.length === 0) return;
-    const doctorParam = new URLSearchParams(window.location.search).get("doctor");
+		const doctorParam = new URLSearchParams(window.location.search).get(
+			"doctor",
+		);
     if (!doctorParam) return;
-    const selected = publishedDoctors.find((profile) =>
+		const selected = publishedDoctors.find(
+			(profile) =>
       String(profile.id ?? "") === doctorParam ||
       profile.slug === doctorParam ||
-      profile.doctor_key === doctorParam
+				profile.doctor_key === doctorParam,
     );
     if (!selected) return;
     setChamberForm((current) => ({
@@ -3323,47 +3390,12 @@ export default function LandingPage({
       : []),
     { icon: "📱", label: "English & Bangla", labelBn: "ইংরেজি ও বাংলা" },
   ];
-  const aboutStats = [
-    ...(about.patientCount.trim()
-			? [
-					{
-						value: about.patientCount,
-						label: "Patients Treated",
-						labelBn: "রোগীকে সেবা",
-						icon: "👥",
-					},
-				]
-      : []),
-    ...(about.yearsExperience > 0
-			? [
-					{
-						value: `${about.yearsExperience}+`,
-						label: "Years Experience",
-						labelBn: "বছরের অভিজ্ঞতা",
-						icon: "⭐",
-					},
-				]
-      : []),
-    ...(about.doctorCount > 0
-			? [
-					{
-						value: `${about.doctorCount}`,
-						label: "Expert Consultants",
-						labelBn: "বিশেষজ্ঞ চিকিৎসক",
-						icon: "🩺",
-					},
-				]
-      : []),
-		{
-			value: "English & Bangla",
-			label: "Languages",
-			labelBn: "ভাষা",
-			icon: "🌐",
-		},
-  ];
 
   return (
-    <div id="top" className={`min-h-screen bg-background${heroDraftPreview ? " [&_*]:pointer-events-none" : ""}`}>
+		<div
+			id="top"
+			className={`min-h-screen bg-background${heroDraftPreview ? " [&_*]:pointer-events-none" : ""}`}
+		>
       {heroDraftPreview && (
         <div className="pointer-events-auto fixed left-1/2 top-3 z-[100] flex -translate-x-1/2 items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm shadow-lg">
           <strong className="text-amber-900">Unpublished Draft Preview</strong>
@@ -3425,14 +3457,17 @@ export default function LandingPage({
       <HeroPresentation
         hero={previewHero}
         preview={heroDraftPreview}
-        onEmergency={heroDraftPreview ? undefined : () => setEmergencyOpen(true)}
+				onEmergency={
+					heroDraftPreview ? undefined : () => setEmergencyOpen(true)
+				}
         language={previewHero.language ?? language}
       />
       <section
         className="relative overflow-hidden"
         style={{
           display: "none",
-          background: siteConfig.heroSection.backgroundType === "image"
+					background:
+						siteConfig.heroSection.backgroundType === "image"
             ? `${siteConfig.heroSection.backgroundImage ? `url("${siteConfig.heroSection.backgroundImage}")` : ""}, ${siteConfig.heroSection.fallbackColor || "#1d4ed8"}`
             : `linear-gradient(${siteConfig.heroSection.gradientDirection === "horizontal" ? "90deg" : siteConfig.heroSection.gradientDirection === "vertical" ? "180deg" : "135deg"}, ${siteConfig.heroSection.primaryColor || "#1d4ed8"} 0%, ${siteConfig.heroSection.secondaryColor || "#0d9488"} 100%)`,
           backgroundSize: siteConfig.heroSection.imageSize || "cover",
@@ -3527,7 +3562,14 @@ export default function LandingPage({
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button
                 type="button"
-                onClick={() => { if (!heroDraftPreview) scrollTo(previewHero.cta1Destination?.startsWith("#") ? previewHero.cta1Destination.slice(1) : "appointments"); }}
+								onClick={() => {
+									if (!heroDraftPreview)
+										scrollTo(
+											previewHero.cta1Destination?.startsWith("#")
+												? previewHero.cta1Destination.slice(1)
+												: "appointments",
+										);
+								}}
                 className="inline-flex items-center justify-center gap-2 bg-white text-blue-700 font-bold px-8 py-3.5 rounded-xl text-lg shadow-lg hover:shadow-xl hover:bg-blue-50 transition-all"
                 data-ocid="hero.book_appointment.primary_button"
               >
@@ -3541,7 +3583,13 @@ export default function LandingPage({
               </button>
               <button
                 type="button"
-                onClick={() => runHeroDestination(previewHero.cta2Destination, heroDraftPreview ? undefined : () => setEmergencyOpen(true), heroDraftPreview)}
+								onClick={() =>
+									runHeroDestination(
+										previewHero.cta2Destination,
+										heroDraftPreview ? undefined : () => setEmergencyOpen(true),
+										heroDraftPreview,
+									)
+								}
                 className="inline-flex items-center justify-center gap-2 bg-red-500/90 text-white font-semibold px-8 py-3.5 rounded-xl text-lg shadow-lg hover:bg-red-500 transition-all"
                 data-ocid="hero.emergency.button"
               >
@@ -3584,137 +3632,96 @@ export default function LandingPage({
       </section>
 
       {/* ── Trust Signals / About ──────────────────────────────── */}
-      {about.visible && (
-        <section
-          className="relative border-y border-blue-100 bg-blue-50 px-4 py-14 sm:px-6"
-          data-ocid="landing.trust_signals.section"
-        >
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => {
-                document
-                  .querySelector<HTMLButtonElement>(
-                    '[data-ocid="admin_panel.open_modal_button"]',
-                  )
-                  ?.click();
-              }}
-              className="absolute right-3 top-3 flex items-center gap-1.5 rounded-lg bg-amber-500/90 px-3 py-1.5 text-xs font-semibold text-white shadow transition-all hover:bg-amber-500"
-              data-ocid="trust_signals.edit_button"
-            >
-              <Pencil className="h-3.5 w-3.5" /> Edit
-            </button>
-          )}
-          <div className="mx-auto max-w-6xl">
-            {aboutStats.length > 0 && (
-              <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-                {aboutStats.map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="rounded-2xl border border-blue-100 bg-white p-5 text-center shadow-sm"
-                  >
-                    <div className="mb-1 text-3xl">{stat.icon}</div>
-                    <div className="text-2xl font-bold text-blue-700">
-                      {stat.value}
-                    </div>
-                    <div className="mt-0.5 text-sm text-muted-foreground">
-                      {stat.label}
-                    </div>
-                    <div
-                      className="text-sm text-muted-foreground"
-                      lang="bn"
-                    >
-                      {stat.labelBn}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            {about.descriptionEn && (
-              <p className="mx-auto mb-1 max-w-2xl text-center text-sm text-muted-foreground">
-                {about.descriptionEn}
-              </p>
-            )}
-            {about.descriptionBn && (
-              <p
-                className="mx-auto mb-4 max-w-2xl text-center text-sm text-muted-foreground"
-                lang="bn"
-                style={{ fontFamily: "'Noto Sans Bengali', Arial, sans-serif" }}
-              >
-                {about.descriptionBn}
-              </p>
-            )}
-            <div className="mb-4 flex flex-wrap justify-center gap-2">
-              {about.affiliations.map((affil) => (
-                <span
-                  key={affil}
-                  className="rounded-full border border-blue-200 bg-white px-3 py-1.5 text-xs font-medium text-blue-700 shadow-sm"
-                >
-                  🏥 {affil}
-                </span>
-              ))}
-              {(about.affiliationsBn ?? []).map((affil) => (
-                <span
-                  key={affil}
-                  className="rounded-full border border-blue-200 bg-white px-3 py-1.5 text-xs font-medium text-blue-700 shadow-sm"
-                  lang="bn"
-                >
-                  🏥 {affil}
-                </span>
-              ))}
-            </div>
-            {about.specialties.length > 0 && (
-              <div className="flex flex-wrap justify-center gap-2">
-                {about.specialties.map((spec) => (
-                  <span
-                    key={spec}
-                    className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary"
-                  >
-                    {spec}
-                  </span>
-                ))}
-                {(about.specialtiesBn ?? []).map(
-                  (specialty) => (
-                    <span
-                      key={specialty}
-                      className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary"
-                      lang="bn"
-                    >
-                      {specialty}
-                    </span>
-                  ),
-                )}
-              </div>
-            )}
-            <div className="mt-6 text-center">
-              <Button asChild variant="outline" className="rounded-full">
-                <a href="/clinic">About our clinic</a>
-              </Button>
-            </div>
-          </div>
-        </section>
-      )}
+			<AboutPresentation about={about} language={language} isAdmin={isAdmin} />
 
       <section
         className="border-b border-teal-100 bg-white px-4 py-12 sm:px-6"
         data-ocid="landing.inside_clinic.section"
       >
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 rounded-3xl bg-gradient-to-r from-sky-50 to-teal-50 p-6 shadow-sm sm:p-8 md:flex-row md:items-center">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.16em] text-teal-700">
-              Inside Our Clinic
-            </p>
-            <h2 className="mt-2 font-display text-2xl font-bold text-slate-900 sm:text-3xl">
-              Learn more about our clinic and patient care
-            </h2>
+        {publishedClinic?.visible && publishedClinic.homepageVisible && (
+          <div className="mx-auto max-w-6xl overflow-hidden rounded-3xl bg-gradient-to-r from-sky-50 to-teal-50 shadow-sm">
+            <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[1.05fr_.95fr] lg:items-center">
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-[0.16em] text-teal-700">
+                  {language === "bn" ? "আমাদের ক্লিনিক" : "Inside Our Clinic"}
+                </p>
+                <h2 className="mt-2 font-display text-2xl font-bold text-slate-900 sm:text-3xl">
+                  {(language === "bn"
+                    ? publishedClinic.homepageHeadingBn || publishedClinic.homepageHeadingEn
+                    : publishedClinic.homepageHeadingEn || publishedClinic.homepageHeadingBn)
+                    || (language === "bn" ? "ক্লিনিক ও রোগীসেবা" : "Learn more about our clinic and patient care")}
+                </h2>
+                {((language === "bn"
+                  ? publishedClinic.homepageDescriptionBn || publishedClinic.homepageDescriptionEn
+                  : publishedClinic.homepageDescriptionEn || publishedClinic.homepageDescriptionBn)
+                  || (language === "bn" ? publishedClinic.introBn || publishedClinic.introEn : publishedClinic.introEn || publishedClinic.introBn)
+                ) && (
+                  <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600 sm:text-base">
+                    {language === "bn"
+                      ? publishedClinic.homepageDescriptionBn || publishedClinic.homepageDescriptionEn || publishedClinic.introBn || publishedClinic.introEn
+                      : publishedClinic.homepageDescriptionEn || publishedClinic.homepageDescriptionBn || publishedClinic.introEn || publishedClinic.introBn}
+                  </p>
+                )}
+                {(() => {
+                  const selectedTypes = publishedClinic.homepageSectionTypes?.length
+                    ? publishedClinic.homepageSectionTypes
+                    : ["facilities", "services", "patient_care"] as const;
+                  const highlights = selectedTypes
+                    .map((type) => publishedClinic.sections.find((section) => section.type === type && section.visible))
+                    .filter((section): section is (typeof publishedClinic.sections)[number] => Boolean(section))
+                    .slice(0, 3);
+                  return highlights.length > 0 ? (
+                    <div className="mt-5 grid gap-2 sm:grid-cols-3">
+                      {highlights.map((section) => (
+                        <div key={section.type} className="rounded-2xl border border-sky-100 bg-white/90 p-3 text-sm text-slate-700">
+                          <strong className="block font-semibold">
+                            {language === "bn"
+                              ? section.headingBn || section.headingEn
+                              : section.headingEn || section.headingBn}
+                          </strong>
+                          {(language === "bn"
+                            ? section.descriptionBn || section.descriptionEn
+                            : section.descriptionEn || section.descriptionBn) && (
+                            <span className="mt-1 block line-clamp-3 text-xs leading-5 text-slate-500">
+                              {language === "bn"
+                                ? section.descriptionBn || section.descriptionEn
+                                : section.descriptionEn || section.descriptionBn}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : null;
+                })()}
+              </div>
+              {publishedClinicImages.length > 0 ? (
+                <div className="grid grid-cols-2 gap-3">
+                  {publishedClinicImages.slice(0, 4).map((image) => (
+                    <img
+                      key={image.id}
+                      src={image.thumbnail_url || image.image_url || ""}
+                      alt={language === "bn"
+                        ? image.caption_bn || image.caption || image.alt_text
+                        : image.caption || image.caption_bn || image.alt_text}
+                      className="aspect-[4/3] w-full rounded-2xl object-cover"
+                      onError={(event)=>{event.currentTarget.style.display="none";}}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="hidden aspect-[16/10] rounded-2xl border border-sky-100 bg-white/70 lg:block" aria-hidden="true" />
+              )}
+            </div>
+            <div className="px-6 pb-6 sm:px-8 sm:pb-8">
+              <Button asChild size="lg" className="gap-2 rounded-full">
+                <a href="/clinic">
+                  {language === "bn" ? "সম্পূর্ণ ক্লিনিক দেখুন" : "Explore the Full Clinic"}
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                </a>
+              </Button>
+            </div>
           </div>
-          <Button asChild size="lg" className="gap-2 rounded-full">
-            <a href="/clinic">
-              Explore the clinic
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            </a>
-          </Button>
-        </div>
+        )}
       </section>
 
       {/* ── Home / Hero (doctor profiles) ───────────────────────── */}
@@ -3753,21 +3760,31 @@ export default function LandingPage({
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {publishedDoctors.map((profile) => ({
+							{publishedDoctors
+								.map((profile) => ({
                 key: profile.doctor_key || profile.slug,
                 profile,
                 doc: {
-                  name: language === "bn" && profile.name_bn ? profile.name_bn : profile.name,
-                  designation: language === "bn" && profile.designation_bn
+										name:
+											language === "bn" && profile.name_bn
+												? profile.name_bn
+												: profile.name,
+										designation:
+											language === "bn" && profile.designation_bn
                     ? profile.designation_bn
                     : profile.designation || "",
-                  degree: language === "bn" && profile.short_qualifications_bn
+										degree:
+											language === "bn" && profile.short_qualifications_bn
                     ? profile.short_qualifications_bn
-                    : profile.short_qualifications || profile.designation || "",
-                  specialization: language === "bn" && profile.specialty_bn
+												: profile.short_qualifications ||
+													profile.designation ||
+													"",
+										specialization:
+											language === "bn" && profile.specialty_bn
                     ? profile.specialty_bn
                     : profile.specialty || "",
-                  hospital: language === "bn" && profile.workplace_bn
+										hospital:
+											language === "bn" && profile.workplace_bn
                     ? profile.workplace_bn
                     : profile.workplace || "",
                   experience: profile.years_experience,
@@ -3777,7 +3794,8 @@ export default function LandingPage({
                   slug: profile.slug,
                   posts: [],
                 },
-              })).map(({ key, profile, doc }, idx) => {
+								}))
+								.map(({ key, profile, doc }, idx) => {
               const initials = doc.name
                 .split(" ")
                 .slice(1, 3)
@@ -3807,7 +3825,9 @@ export default function LandingPage({
                               ? "medicare_doctor_photo_arman"
                               : "medicare_doctor_photo_samia";
                           const savedPhoto =
-                            typeof doc.photo === "string" ? doc.photo : null;
+																typeof doc.photo === "string"
+																	? doc.photo
+																	: null;
                           return savedPhoto ? (
                             <div className="w-16 h-16 rounded-2xl shrink-0 overflow-hidden border-2 border-border">
                               <img
@@ -3849,7 +3869,10 @@ export default function LandingPage({
                           </p>
                           {doc.experience != null && (
                             <p className="text-xs text-muted-foreground">
-                              {doc.experience} {language === "bn" ? "বছরের অভিজ্ঞতা" : "years of experience"}
+																	{doc.experience}{" "}
+																	{language === "bn"
+																		? "বছরের অভিজ্ঞতা"
+																		: "years of experience"}
                             </p>
                           )}
                         </div>
@@ -3868,7 +3891,7 @@ export default function LandingPage({
                         <button
                           type="button"
                           onClick={() =>
-                            window.location.href = `/Appointments?doctor=${encodeURIComponent(String(profile?.id ?? key))}`
+																(window.location.href = `/Appointments?doctor=${encodeURIComponent(String(profile?.id ?? key))}`)
                           }
                           className={`flex-1 text-center py-2 rounded-lg text-sm font-semibold ${accentColor} transition-opacity hover:opacity-90`}
                         >
@@ -3876,14 +3899,17 @@ export default function LandingPage({
                         </button>
                         <button
                           type="button"
-                          onClick={() => { window.location.href = `/doctors/${encodeURIComponent(doc.slug || String(key))}`; }}
+															onClick={() => {
+																window.location.href = `/doctors/${encodeURIComponent(doc.slug || String(key))}`;
+															}}
                           className="flex-1 text-center py-2 rounded-lg text-sm font-semibold border border-border hover:bg-accent transition-colors"
                         >
                           More
                         </button>
                         {isAdmin && (
                           <>
-                            {(key === "arman" || key === "samia") && <Button
+																{(key === "arman" || key === "samia") && (
+																	<Button
                               size="sm"
                               variant="outline"
                               className="gap-1 border-amber-300 text-amber-700 hover:bg-amber-50"
@@ -3896,7 +3922,8 @@ export default function LandingPage({
                             >
                               <Edit className="w-3.5 h-3.5" />
                               Edit Profile
-                            </Button>}
+																	</Button>
+																)}
                             <label className="cursor-pointer">
                               <span className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-blue-300 text-blue-700 hover:bg-blue-50 transition-colors">
                                 <Upload className="w-3 h-3" />
@@ -3909,22 +3936,37 @@ export default function LandingPage({
                                 onChange={(e) => {
                                   const file = e.target.files?.[0];
                                   if (!file) return;
-                                  void doctorProfileService.uploadPhoto(file)
-                                    .then((result) => doctorProfileService.save({
+																			void doctorProfileService
+																				.uploadPhoto(file)
+																				.then((result) =>
+																					doctorProfileService
+																						.save({
                                       id: profile?.id,
                                       name: profile?.name,
                                       photograph_url: result.url,
-                                    }).then(() => {
+																						})
+																						.then(() => {
                                       setPublishedDoctors((current) =>
                                         current.map((item) =>
                                           item.id === profile?.id
-                                            ? { ...item, photograph_url: result.url }
-                                            : item
-                                        )
+																										? {
+																												...item,
+																												photograph_url:
+																													result.url,
+																											}
+																										: item,
+																								),
                                       );
                                       toast.success("Photo updated");
-                                    }))
-                                    .catch((error) => toast.error(error instanceof Error ? error.message : "Photo upload failed"));
+																						}),
+																				)
+																				.catch((error) =>
+																					toast.error(
+																						error instanceof Error
+																							? error.message
+																							: "Photo upload failed",
+																					),
+																				);
                                 }}
                               />
                             </label>
@@ -4864,16 +4906,27 @@ export default function LandingPage({
 															</span>
                             </Label>
                             <Select
-                              value={chamberForm.doctorProfileId ? String(chamberForm.doctorProfileId) : ""}
+															value={
+																chamberForm.doctorProfileId
+																	? String(chamberForm.doctorProfileId)
+																	: ""
+															}
                               onValueChange={(v) =>
                                 setChamberForm((f) => {
                                   const selected = publishedDoctors.find(
-                                    (profile) => String(profile.doctor_id ?? profile.id) === v,
+																		(profile) =>
+																			String(
+																				profile.doctor_id ?? profile.id,
+																			) === v,
                                   );
                                   return {
                                     ...f,
                                     doctor: selected?.name ?? "",
-                                    doctorProfileId: selected ? Number(selected.doctor_id ?? selected.id) : null,
+																		doctorProfileId: selected
+																			? Number(
+																					selected.doctor_id ?? selected.id,
+																				)
+																			: null,
                                     chamber: "",
                                   };
                                 })
@@ -4886,10 +4939,14 @@ export default function LandingPage({
                                 {publishedDoctors.map((profile) => (
                                   <SelectItem
                                     key={profile.doctor_id ?? profile.id}
-                                    value={String(profile.doctor_id ?? profile.id)}
+																		value={String(
+																			profile.doctor_id ?? profile.id,
+																		)}
                                   >
                                     {profile.name}
-                                    {profile.specialty ? ` — ${profile.specialty}` : ""}
+																		{profile.specialty
+																			? ` — ${profile.specialty}`
+																			: ""}
                                   </SelectItem>
                                 ))}
                               </SelectContent>

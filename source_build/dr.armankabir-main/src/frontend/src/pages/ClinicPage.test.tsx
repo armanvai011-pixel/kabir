@@ -6,7 +6,10 @@ import { LanguageProvider } from "@/i18n/LanguageProvider";
 import ClinicPage from "./ClinicPage";
 import type { ClinicPageContent } from "@/services/publicContent";
 
-afterEach(cleanup);
+afterEach(() => {
+	window.localStorage.removeItem("armankabir.language");
+	cleanup();
+});
 
 const page: ClinicPageContent = {
 	visible: true,
@@ -54,5 +57,28 @@ describe("ClinicPage", () => {
 				(link) => link.getAttribute("href") === "/Appointments",
 			),
 		).toBe(true);
+	});
+
+	it("renders Bangla content and hidden clinic state safely", async () => {
+		window.localStorage.setItem("armankabir.language","bn");
+		render(
+			<LanguageProvider>
+				<ClinicPage
+					previewContent={{...page,pageTitleBn:"আমাদের হাসপাতাল",introBn:"বাংলা পরিচিতি",sections:page.sections}}
+					previewImages={[]}
+				/>
+			</LanguageProvider>,
+		);
+		expect(await screen.findByRole("heading", { name: "আমাদের হাসপাতাল" })).toBeTruthy();
+		expect(screen.getByText("বাংলা পরিচিতি")).toBeTruthy();
+	});
+
+	it("shows hidden clinic fallback", async () => {
+		render(
+			<LanguageProvider>
+				<ClinicPage previewContent={{...page,visible:false}} previewImages={[]} />
+			</LanguageProvider>,
+		);
+		expect(await screen.findByText("Clinic information is not published yet")).toBeTruthy();
 	});
 });

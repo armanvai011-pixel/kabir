@@ -1,14 +1,17 @@
+import AboutPresentation from "@/components/AboutPresentation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useLanguage } from "@/i18n/LanguageProvider";
 import {
 	type AboutContent,
 	EMPTY_ABOUT_CONTENT,
 	type PublicContentDocument,
 	type PublicContentVersion,
+	normalizeAboutContent,
 	publicContentService,
 } from "@/services/publicContent";
 import { Eye, Loader2, Save, Send } from "lucide-react";
@@ -26,6 +29,7 @@ function cloneAbout(content: AboutContent): AboutContent {
 }
 
 export default function AboutContentAdmin() {
+	const { language } = useLanguage();
 	const [draft, setDraft] = useState<AboutContent>(EMPTY_ABOUT_CONTENT);
 	const [document, setDocument] =
 		useState<PublicContentDocument<AboutContent> | null>(null);
@@ -38,6 +42,9 @@ export default function AboutContentAdmin() {
 	const [saving, setSaving] = useState(false);
 	const [publishing, setPublishing] = useState(false);
 	const [preview, setPreview] = useState(false);
+	const [selectedVersion, setSelectedVersion] =
+		useState<PublicContentVersion<AboutContent> | null>(null);
+	const [restoring, setRestoring] = useState(false);
 
 	useEffect(() => {
 		let active = true;
@@ -53,10 +60,12 @@ export default function AboutContentAdmin() {
 				setVersions(adminResult.versions);
 				setDraft(
 					cloneAbout(
-						adminResult.draft?.content ??
-							adminResult.published?.content ??
-							publicResult.about ??
-							EMPTY_ABOUT_CONTENT,
+						normalizeAboutContent(
+							adminResult.draft?.content ??
+								adminResult.published?.content ??
+								publicResult.about ??
+								EMPTY_ABOUT_CONTENT,
+						),
 					),
 				);
 			} catch (error) {
@@ -81,6 +90,7 @@ export default function AboutContentAdmin() {
 		setDraft((current) => ({ ...current, ...patch }));
 
 	const saveDraft = async () => {
+		if (saving || publishing) return;
 		setSaving(true);
 		try {
 			const result = await publicContentService.saveAboutDraft(
@@ -88,6 +98,8 @@ export default function AboutContentAdmin() {
 				document?.revision,
 			);
 			setDocument(result.draft);
+			const normalized = normalizeAboutContent(result.draft.content);
+			setDraft(cloneAbout(normalized));
 			toast.success("About draft saved.");
 		} catch (error) {
 			toast.error(
@@ -98,7 +110,39 @@ export default function AboutContentAdmin() {
 		}
 	};
 
+	const restoreVersion = async (
+		version: PublicContentVersion<AboutContent>,
+	) => {
+		if (restoring || saving || publishing) return;
+		if (
+			!window.confirm(
+				`Restore About version ${version.version_number} into the draft? The published section will not change.`,
+			)
+		)
+			return;
+		setRestoring(true);
+		try {
+			const result = await publicContentService.restoreAboutVersion(
+				version.id,
+				document?.revision ?? 0,
+			);
+			setDocument(result.draft);
+			setDraft(cloneAbout(normalizeAboutContent(result.draft.content)));
+			setSelectedVersion(null);
+			toast.success(`Version ${version.version_number} restored as a draft.`);
+		} catch (error) {
+			toast.error(
+				error instanceof Error
+					? error.message
+					: "Could not restore About version.",
+			);
+		} finally {
+			setRestoring(false);
+		}
+	};
+
 	const publish = async () => {
+		if (saving || publishing) return;
 		if (!document) {
 			toast.error("Save the draft before publishing.");
 			return;
@@ -108,16 +152,10 @@ export default function AboutContentAdmin() {
 			const result = await publicContentService.publishAbout(document.revision);
 			setPublished(result.published);
 			setDocument(result.draft);
-			setVersions((current) => [
-				{
-					id: result.published.id,
-					version_number: current[0]?.version_number + 1 || 1,
-					content: result.published.content,
-					published_by: null,
-					published_at: result.published.published_at ?? "",
-				},
-				...current,
-			]);
+			setDraft(cloneAbout(normalizeAboutContent(result.draft.content)));
+			const refreshed = await publicContentService.aboutAdmin();
+			setPublished(refreshed.published);
+			setVersions(refreshed.versions);
 			toast.success("About content published.");
 		} catch (error) {
 			toast.error(
@@ -284,12 +322,9 @@ export default function AboutContentAdmin() {
 							<CardTitle>Draft preview</CardTitle>
 						</CardHeader>
 						<CardContent>
-							<h2 className="font-display text-2xl font-bold">
-								{draft.clinicNameEn || draft.clinicNameBn}
-							</h2>
-							<p className="mt-3 text-sm leading-7 text-muted-foreground">
-								{draft.descriptionEn || draft.descriptionBn}
-							</p>
+							<div className="-mx-4 overflow-hidden rounded-2xl">
+								<AboutPresentation about={draft} language={language} preview />
+							</div>
 						</CardContent>
 					</Card>
 				)}
@@ -305,12 +340,42 @@ export default function AboutContentAdmin() {
 						) : (
 							<ul className="space-y-2 text-sm">
 								{versions.map((version) => (
-									<li key={version.id} className="rounded-xl border p-3">
-										Version {version.version_number} ·{" "}
-										{new Date(version.published_at).toLocaleString()}
+									<li
+										key={version.id}
+										className="space-y-2 rounded-xl border p-3"
+									>
+										<button
+											type="button"
+											className="w-full text-left"
+											onClick={() => setSelectedVersion(version)}
+										>
+											<strong>Version {version.version_number}</strong>
+											<span className="block text-muted-foreground">
+												{new Date(version.published_at).toLocaleString()}
+											</span>
+										</button>
 									</li>
 								))}
 							</ul>
+						)}
+						{selectedVersion && (
+							<div className="mt-4 space-y-3">
+								<p className="text-sm font-semibold">
+									Version {selectedVersion.version_number} preview
+								</p>
+								<AboutPresentation
+									about={normalizeAboutContent(selectedVersion.content)}
+									language={language}
+									preview
+								/>
+								<Button
+									size="sm"
+									onClick={() => void restoreVersion(selectedVersion)}
+									disabled={restoring}
+								>
+									{restoring ? "Restoring…" : "Restore as draft"}
+								</Button>
+							</div>
 						)}
 					</CardContent>
 				</Card>
@@ -356,8 +421,16 @@ function ListField({
 }) {
 	const [entry, setEntry] = useState("");
 	const add = () => {
-		if (!entry.trim()) return;
-		onChange([...values, entry.trim()]);
+		const cleaned = entry.trim();
+		if (!cleaned) return;
+		if (
+			values.some(
+				(value) =>
+					value.trim().toLocaleLowerCase() === cleaned.toLocaleLowerCase(),
+			)
+		)
+			return;
+		onChange([...values, cleaned]);
 		setEntry("");
 	};
 	return (

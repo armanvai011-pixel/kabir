@@ -11,9 +11,24 @@ try {
     $published = publicContentDocument($db, 'about', 'published');
     if (!$published) {
         $legacy = loadFrontPageContent($db)['siteConfig']['aboutSection'] ?? [];
+        $legacy = is_array($legacy) ? $legacy : [];
+        $fallback = [
+            'visible'=>(bool)($legacy['visible'] ?? false),
+            'clinicNameEn'=>(string)($legacy['clinicNameEn'] ?? ''),
+            'clinicNameBn'=>(string)($legacy['clinicNameBn'] ?? ''),
+            'descriptionEn'=>(string)($legacy['descriptionEn'] ?? ''),
+            'descriptionBn'=>(string)($legacy['descriptionBn'] ?? ''),
+            'yearsExperience'=>(int)($legacy['yearsExperience'] ?? 0),
+            'patientCount'=>(string)($legacy['patientCount'] ?? ''),
+            'doctorCount'=>(int)($legacy['doctorCount'] ?? 0),
+            'specialties'=>is_array($legacy['specialties'] ?? null) ? array_values($legacy['specialties']) : [],
+            'specialtiesBn'=>is_array($legacy['specialtiesBn'] ?? null) ? array_values($legacy['specialtiesBn']) : [],
+            'affiliations'=>is_array($legacy['affiliations'] ?? null) ? array_values($legacy['affiliations']) : [],
+            'affiliationsBn'=>is_array($legacy['affiliationsBn'] ?? null) ? array_values($legacy['affiliationsBn']) : [],
+        ];
         $published = [
             'revision' => 0,
-            'content' => is_array($legacy) ? $legacy : [],
+            'content' => $fallback,
             'published_at' => null,
         ];
     }

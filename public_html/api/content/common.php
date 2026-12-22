@@ -159,11 +159,11 @@ function publicContentVersions(PDO $db, string $key): array
 function publicContentCleanText(mixed $value, int $maxLength, string $field): string
 {
     if (!is_string($value)) {
-        errorResponse($field . ' must be text.', 422);
+        errorResponse($field . ' must be text.', 422, ['field'=>$field,'code'=>'invalid_type']);
     }
     $value = trim($value);
     if (mb_strlen($value) > $maxLength) {
-        errorResponse($field . ' is too long.', 422);
+        errorResponse($field . ' is too long.', 422, ['field'=>$field,'code'=>'too_long','max'=>$maxLength]);
     }
     return $value;
 }
@@ -171,10 +171,10 @@ function publicContentCleanText(mixed $value, int $maxLength, string $field): st
 function publicContentCleanStringList(mixed $value, int $maxItems, int $maxLength, string $field): array
 {
     if (!is_array($value) || ($value !== [] && array_is_list($value) === false)) {
-        errorResponse($field . ' must be an array.', 422);
+        errorResponse($field . ' must be an array.', 422, ['field'=>$field,'code'=>'invalid_type']);
     }
     if (count($value) > $maxItems) {
-        errorResponse($field . ' contains too many items.', 422);
+        errorResponse($field . ' contains too many items.', 422, ['field'=>$field,'code'=>'too_many_items','max'=>$maxItems]);
     }
     $clean = [];
     foreach ($value as $item) {
@@ -189,7 +189,76 @@ function publicContentCleanStringList(mixed $value, int $maxItems, int $maxLengt
 function publicContentCleanBool(mixed $value, string $field): bool
 {
     if (!is_bool($value)) {
-        errorResponse($field . ' must be boolean.', 422);
+        errorResponse($field . ' must be boolean.', 422, ['field'=>$field,'code'=>'invalid_type']);
+    }
+
+    function publicContentCleanInteger(mixed $value, int $min, int $max, string $field): int
+    {
+        if (is_string($value) && preg_match('/^-?\d+$/', trim($value)) === 1) {
+            $value = (int) trim($value);
+        }
+        if (!is_int($value) || $value < $min || $value > $max) {
+            errorResponse($field . ' must be an integer between ' . $min . ' and ' . $max . '.', 422, [
+                'field' => $field,
+                'code' => 'invalid_range',
+            ]);
+        }
+        return $value;
+    }
+
+    function publicContentCleanStringListUnique(mixed $value, int $maxItems, int $maxLength, string $field): array
+    {
+        $items = publicContentCleanStringList($value, $maxItems, $maxLength, $field);
+        $seen = [];
+        $unique = [];
+        foreach ($items as $item) {
+            $key = mb_strtolower($item);
+            if (isset($seen[$key])) continue;
+            $seen[$key] = true;
+            $unique[] = $item;
+        }
+        return $unique;
+    }
+
+    function publicContentDocumentForUpdate(PDO $db, string $key, string $status): ?array
+    {
+        $stmt = $db->prepare(
+            'SELECT id, content_key, status, revision, content, updated_at, published_at
+             FROM public_content_documents
+             WHERE content_key = :content_key AND status = :status
+             LIMIT 1 FOR UPDATE'
+        );
+        $stmt->execute([':content_key'=>$key, ':status'=>$status]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) return null;
+        $content = json_decode((string)$row['content'], true);
+        if (!is_array($content)) errorResponse('Stored public content is invalid.', 500);
+        return [
+            'id'=>(int)$row['id'], 'content_key'=>(string)$row['content_key'],
+            'status'=>(string)$row['status'], 'revision'=>(int)$row['revision'],
+            'content'=>$content, 'updated_at'=>(string)$row['updated_at'],
+            'published_at'=>$row['published_at'] !== null ? (string)$row['published_at'] : null,
+        ];
+    }
+
+    function publicContentVersionForUpdate(PDO $db, string $key, int $versionId): ?array
+    {
+        $stmt = $db->prepare(
+            'SELECT id, content_key, version_number, content, published_by, published_at
+             FROM public_content_versions
+             WHERE content_key=:content_key AND id=:id
+             LIMIT 1 FOR UPDATE'
+        );
+        $stmt->execute([':content_key'=>$key, ':id'=>$versionId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) return null;
+        $content = json_decode((string)$row['content'], true);
+        return [
+            'id'=>(int)$row['id'], 'version_number'=>(int)$row['version_number'],
+            'content'=>is_array($content) ? $content : null,
+            'published_by'=>isset($row['published_by']) ? (int)$row['published_by'] : null,
+            'published_at'=>(string)$row['published_at'],
+        ];
     }
     return $value;
 }
