@@ -3063,7 +3063,7 @@ export default function LandingPage({
   adminLogout,
 }: LandingPageProps) {
   const { language } = useLanguage();
-  const { getContent, updateField, updateChambers } = useDoctorContent();
+  const { getContent, updateField } = useDoctorContent();
   const {
     config: siteConfig,
     updateHero,
@@ -3106,6 +3106,7 @@ export default function LandingPage({
   const [editProfileKey, setEditProfileKey] = useState<DoctorKey | null>(null);
   type ChamberForm = {
     id: string;
+    nameEn: string;
     nameBn: string;
     addressBn: string;
     address: string;
@@ -3114,6 +3115,14 @@ export default function LandingPage({
     emergencyPhone: string;
     lat: string;
     lng: string;
+    googleMapsUrl: string;
+    opensAt: string;
+    closesAt: string;
+    visitingDays: string;
+    appointmentInstructions: string;
+    appointmentInstructionsBn: string;
+    isActive: boolean;
+    displayOrder: string;
   };
   const about = publishedAbout ?? siteConfig.aboutSection;
 
@@ -3177,10 +3186,12 @@ export default function LandingPage({
       active = false;
     };
   }, []);
-  const [editChamberKey, setEditChamberKey] = useState<DoctorKey | null>(null);
+  const [editChamberKey, setEditChamberKey] = useState<number | null>(null);
   const [editChamberIdx, setEditChamberIdx] = useState<number>(-1);
+  const [chamberSaving, setChamberSaving] = useState(false);
   const [chamberEditForm, setChamberEditForm] = useState<ChamberForm>({
     id: "",
+    nameEn: "",
     nameBn: "",
     addressBn: "",
     address: "",
@@ -3189,6 +3200,14 @@ export default function LandingPage({
     emergencyPhone: "",
     lat: "",
     lng: "",
+    googleMapsUrl: "",
+    opensAt: "",
+    closesAt: "",
+    visitingDays: "",
+    appointmentInstructions: "",
+    appointmentInstructionsBn: "",
+    isActive: true,
+    displayOrder: "0",
   });
   // Near-me geolocation state
   const [nearMeLoading, setNearMeLoading] = useState(false);
@@ -3221,6 +3240,7 @@ export default function LandingPage({
     time: "",
     reason: "",
     chamber: "",
+    chamberId: null as number | null,
   };
   const [chamberForm, setChamberForm] = useState(emptyChamberForm);
   const [chamberSubmitted, setChamberSubmitted] = useState(false);
@@ -3247,6 +3267,7 @@ export default function LandingPage({
       !chamberForm.patientName.trim() ||
       !chamberForm.phone.trim() ||
       !chamberForm.doctorProfileId ||
+      !chamberForm.chamberId ||
       !chamberForm.date
     ) {
       toast.error("Please fill in all required fields.");
@@ -3264,6 +3285,7 @@ export default function LandingPage({
         appointmentTime: chamberForm.time,
         reason: chamberForm.reason.trim(),
         chamber: chamberForm.chamber,
+        chamberId: chamberForm.chamberId ?? undefined,
       });
       setChamberSubmitted(true);
       toast.success("Chamber appointment request submitted!");
@@ -3815,7 +3837,7 @@ export default function LandingPage({
                 .map((w: string) => w[0])
                 .join("");
               const accentColor =
-                key === "arman"
+                idx % 2 === 0
                   ? "bg-primary text-primary-foreground"
                   : "bg-rose-600 text-white";
               const borderColor =
@@ -3834,7 +3856,7 @@ export default function LandingPage({
                       <div className="flex items-start gap-4">
                         {(() => {
                           const photoKey =
-                            key === "arman"
+                            idx % 2 === 0
                               ? "medicare_doctor_photo_arman"
                               : "medicare_doctor_photo_samia";
                           const savedPhoto =
@@ -4119,16 +4141,16 @@ export default function LandingPage({
                         );
                       }
                       let nearest: { id: string; dist: number } | null = null;
-                      for (const dKey of ["arman", "samia"] as const) {
-                        const chs = (allDocs[dKey].chambers as any[]) || [];
-                        for (const ch of chs) {
-                          const lat =
-                            typeof ch.lat === "number" ? ch.lat : 23.8103;
-                          const lng =
-                            typeof ch.lng === "number" ? ch.lng : 90.4125;
+                      for (const doctor of publishedDoctors) {
+                        for (const ch of doctor.chambers ?? []) {
+                          const lat = Number(ch.latitude);
+                          const lng = Number(ch.longitude);
+                          if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+                              lat < -90 || lat > 90 || lng < -180 || lng > 180) continue;
                           const dist = haversine(userLat, userLng, lat, lng);
+                          const id = `chamber-${doctor.id}-${ch.id}`;
                           if (!nearest || dist < nearest.dist) {
-                            nearest = { id: ch.id || ch.nameBn || "", dist };
+                            nearest = { id, dist };
                           }
                         }
                       }
@@ -4144,6 +4166,8 @@ export default function LandingPage({
                         toast.success(
                           `Nearest chamber found! (${nearest.dist.toFixed(1)} km away)`,
                         );
+                      } else {
+                        toast.error("No chamber has valid coordinates yet.");
                       }
                     },
                     (err) => {
@@ -4185,14 +4209,10 @@ export default function LandingPage({
           </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {(["arman", "samia"] as const).map((key, docIdx) => {
-              const doc = allDocs[key];
-              const chambers = (doc.chambers as any[]) || [];
-              const accentColor =
-                key === "arman" ? "text-primary" : "text-rose-600";
-              const _bg = key === "arman" ? "bg-primary/10" : "bg-rose-100";
-              const _border =
-                key === "arman" ? "border-primary/30" : "border-rose-300";
+            {publishedDoctors.map((doc, docIdx) => {
+              const chambers = doc.chambers ?? [];
+              const key = doc.doctor_id ?? doc.id ?? docIdx;
+              const accentColor = docIdx % 2 === 0 ? "text-primary" : "text-rose-600";
               return (
                 <motion.div
                   key={key}
@@ -4218,6 +4238,7 @@ export default function LandingPage({
                         onClick={() => {
                           setChamberEditForm({
                             id: "",
+                            nameEn: "",
                             nameBn: "",
                             addressBn: "",
                             address: "",
@@ -4226,9 +4247,17 @@ export default function LandingPage({
                             emergencyPhone: "",
                             lat: "",
                             lng: "",
+                            googleMapsUrl: "",
+                            opensAt: "",
+                            closesAt: "",
+                            visitingDays: "",
+                            appointmentInstructions: "",
+                            appointmentInstructionsBn: "",
+                            isActive: true,
+                            displayOrder: "0",
                           });
                           setEditChamberIdx(-1);
-                          setEditChamberKey(key);
+                          setEditChamberKey(Number(doc.id ?? doc.doctor_id));
                         }}
                         data-ocid="chamber.open_modal_button"
                       >
@@ -4237,14 +4266,39 @@ export default function LandingPage({
                     )}
                   </div>
 
+                  {chambers.length === 0 && (
+                    <Card className="border border-dashed">
+                      <CardContent className="py-6 text-center text-sm text-muted-foreground">
+                        {language === "bn" ? "এই ডাক্তারের জন্য কোনো সক্রিয় চেম্বার নেই।" : "No active chambers are available for this doctor."}
+                      </CardContent>
+                    </Card>
+                  )}
                   {chambers.map((chamber: any, cIdx: number) => {
-                    const chamberId = chamber.id || String(cIdx);
+                    const chamberId = `chamber-${doc.id}-${chamber.id}`;
                     const isNearest = nearestChamberId === chamberId;
-                    const encodedAddr = encodeURIComponent(
-                      chamber.address || chamber.addressBn || "",
-                    );
+                    const address =
+                      (language === "bn" ? chamber.address_bn : chamber.address_en)
+                      || chamber.address_en
+                      || chamber.address_bn
+                      || "";
+                    const lat = Number(chamber.latitude);
+                    const lng = Number(chamber.longitude);
+                    const validCoordinates =
+                      Number.isFinite(lat) && Number.isFinite(lng) &&
+                      lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+                    const destination = validCoordinates ? `${lat},${lng}` : address;
+                    const encodedDestination = encodeURIComponent(destination);
+                    const savedMapUrl =
+                      typeof chamber.google_maps_url === "string" &&
+                      /^https?:\/\//i.test(chamber.google_maps_url)
+                        ? chamber.google_maps_url
+                        : null;
+                    const viewMapUrl = savedMapUrl ||
+                      (destination
+                        ? `https://www.google.com/maps/search/?api=1&query=${encodedDestination}`
+                        : "");
                     const gradients =
-                      key === "arman"
+                      docIdx % 2 === 0
                         ? [
                             "from-blue-600 to-indigo-700",
                             "from-teal-500 to-cyan-600",
@@ -4257,7 +4311,7 @@ export default function LandingPage({
                           ];
                     const gradClass = gradients[cIdx % gradients.length];
                     const accentBtn =
-                      key === "arman"
+                      docIdx % 2 === 0
                         ? cIdx % 3 === 0
                           ? "border-blue-400 text-blue-700 hover:bg-blue-50"
                           : cIdx % 3 === 1
@@ -4269,7 +4323,7 @@ export default function LandingPage({
                             ? "border-amber-400 text-amber-700 hover:bg-amber-50"
                             : "border-emerald-400 text-emerald-700 hover:bg-emerald-50";
                     const iconColorClass =
-                      key === "arman"
+                      docIdx % 2 === 0
                         ? cIdx % 3 === 0
                           ? "text-blue-600"
                           : cIdx % 3 === 1
@@ -4296,7 +4350,9 @@ export default function LandingPage({
                             <MapPin className="w-5 h-5 text-white/80 shrink-0" />
                             <div className="min-w-0">
                               <span className="font-bold text-white text-base leading-tight block truncate">
-                                {chamber.nameBn || chamber.address}
+                                {language === "bn"
+                                  ? chamber.name_bn || chamber.address_bn || chamber.name_en || chamber.address_en
+                                  : chamber.name_en || chamber.address_en || chamber.name_bn || chamber.address_bn}
                               </span>
                               {isNearest && (
                                 <span className="inline-flex items-center gap-1 text-xs font-semibold bg-white/20 text-white rounded-full px-2 py-0.5 mt-0.5">
@@ -4313,25 +4369,34 @@ export default function LandingPage({
                                 className="h-7 w-7 p-0 text-white/80 hover:text-white hover:bg-white/20"
                                 onClick={() => {
                                   setChamberEditForm({
-                                    id: chamber.id || String(cIdx),
-                                    nameBn: chamber.nameBn || "",
-                                    addressBn: chamber.addressBn || "",
-                                    address: chamber.address || "",
-                                    visitingHours: chamber.visitingHours || "",
+                                    id: String(chamber.id),
+                                    nameEn: chamber.name_en || "",
+                                    nameBn: chamber.name_bn || "",
+                                    addressBn: chamber.address_bn || "",
+                                    address: chamber.address_en || "",
+                                    visitingHours: chamber.visiting_days || "",
                                     phone: chamber.phone || "",
                                     emergencyPhone:
-                                      chamber.emergencyPhone || "",
+                                      chamber.emergency_phone || "",
                                     lat:
-                                      chamber.lat != null
-                                        ? String(chamber.lat)
+                                      chamber.latitude != null
+                                        ? String(chamber.latitude)
                                         : "",
                                     lng:
-                                      chamber.lng != null
-                                        ? String(chamber.lng)
+                                      chamber.longitude != null
+                                        ? String(chamber.longitude)
                                         : "",
+                                    googleMapsUrl: chamber.google_maps_url || "",
+                                    opensAt: chamber.opens_at || "",
+                                    closesAt: chamber.closes_at || "",
+                                    visitingDays: chamber.visiting_days || "",
+                                    appointmentInstructions: chamber.appointment_instructions || "",
+                                    appointmentInstructionsBn: chamber.appointment_instructions_bn || "",
+                                    isActive: Number(chamber.is_active) !== 0,
+                                    displayOrder: String(chamber.display_order ?? cIdx),
                                   });
                                   setEditChamberIdx(cIdx);
-                                  setEditChamberKey(key);
+                                  setEditChamberKey(Number(doc.id ?? doc.doctor_id));
                                 }}
                                 data-ocid="chamber.edit_button"
                               >
@@ -4341,15 +4406,20 @@ export default function LandingPage({
                                 variant="ghost"
                                 size="sm"
                                 className="h-7 w-7 p-0 text-white/70 hover:text-red-200 hover:bg-white/20"
-                                disabled={chambers.length <= 1}
-                                onClick={() => {
+                                onClick={async () => {
                                   if (!confirm("Delete this chamber?")) return;
-                                  updateChambers(
-                                    key,
-                                    chambers.filter(
-                                      (_: any, i: number) => i !== cIdx,
-                                    ),
-                                  );
+                                  try {
+                                    await doctorProfileService.saveChamber({
+                                      action: "delete",
+                                      id: chamber.id,
+                                      doctor_profile_id: Number(doc.id ?? doc.doctor_id),
+                                    });
+                                    const result = await doctorProfileService.publicList();
+                                    setPublishedDoctors(result.doctors);
+                                    toast.success("Chamber deleted");
+                                  } catch (error) {
+                                    toast.error(error instanceof Error ? error.message : "Could not delete chamber.");
+                                  }
                                 }}
                                 data-ocid="chamber.delete_button"
                               >
@@ -4365,38 +4435,14 @@ export default function LandingPage({
                                 className={`w-5 h-5 ${iconColorClass} shrink-0 mt-0.5`}
                               />
                               <div className="flex-1 min-w-0">
-                                {chamber.addressBn && (
-                                  <p
-                                    className="text-sm font-medium text-foreground"
-                                    style={{
-                                      fontFamily:
-                                        "'Noto Sans Bengali', Arial, sans-serif",
-                                    }}
-                                  >
-                                    {chamber.addressBn
-                                      .split("\n")
-                                      .map(
-                                        (
-                                          line: string,
-                                          lineIdx: number,
-                                          arr: string[],
-                                        ) => (
-                                          <span key={line}>
-                                            {line}
-                                            {lineIdx < arr.length - 1 && <br />}
-                                          </span>
-                                        ),
-                                      )}
+                                {address && (
+                                  <p className="text-sm font-medium text-foreground whitespace-pre-line">
+                                    {address}
                                   </p>
                                 )}
-                                {chamber.address && (
-                                  <p className="text-xs text-muted-foreground mt-1">
-                                    {chamber.address}
-                                  </p>
-                                )}
-                                {(chamber.address || chamber.addressBn) && (
+                                {viewMapUrl && (
                                   <a
-                                    href={`https://www.google.com/maps/search/?api=1&query=${encodedAddr}`}
+                                    href={viewMapUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className={`inline-flex items-center gap-1 mt-2 text-xs font-medium ${iconColorClass} hover:opacity-80 transition-colors`}
@@ -4408,23 +4454,23 @@ export default function LandingPage({
                               </div>
                             </div>
                           </div>
-                          {(chamber.address || chamber.addressBn) && (
+                          {destination && (
                             <div className="rounded-xl overflow-hidden border border-border shadow-sm">
                               <iframe
-                                src={`https://maps.google.com/maps?q=${encodedAddr}&output=embed&z=15`}
+                                src={`https://maps.google.com/maps?q=${encodedDestination}&output=embed&z=15`}
                                 width="100%"
                                 height="180"
                                 style={{ border: 0, display: "block" }}
                                 loading="lazy"
                                 referrerPolicy="no-referrer-when-downgrade"
-                                title={`Map — ${chamber.nameBn || chamber.address}`}
+                                title={`Map for ${language === "bn" ? chamber.name_bn || address : chamber.name_en || address}`}
                                 data-ocid="chamber.map_embed"
                               />
                             </div>
                           )}
-                          {(chamber.address || chamber.addressBn) && (
+                          {destination && (
                             <a
-                              href={`https://www.google.com/maps/dir/?api=1&destination=${encodedAddr}`}
+                              href={`https://www.google.com/maps/dir/?api=1&destination=${encodedDestination}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="block"
@@ -4451,7 +4497,7 @@ export default function LandingPage({
                             </a>
                           )}
                           <div className="space-y-3">
-                            {chamber.visitingHours && (
+                            {(chamber.visiting_days || chamber.opens_at || chamber.closes_at) && (
                               <div className="flex items-center gap-3">
                                 <Clock
                                   className={`w-4 h-4 ${iconColorClass} shrink-0`}
@@ -4461,7 +4507,10 @@ export default function LandingPage({
                                     Visiting Hours
                                   </p>
                                   <p className="text-sm font-medium">
-                                    {chamber.visitingHours}
+                                    {chamber.visiting_days ||
+                                      (chamber.opens_at && chamber.closes_at
+                                        ? `${chamber.opens_at} - ${chamber.closes_at}`
+                                        : chamber.opens_at || chamber.closes_at || "")}
                                   </p>
                                 </div>
                               </div>
@@ -4481,20 +4530,7 @@ export default function LandingPage({
                                 </div>
                               </div>
                             )}
-                            <div className="flex items-center gap-3">
-                              <Mail
-                                className={`w-4 h-4 ${iconColorClass} shrink-0`}
-                              />
-                              <div>
-                                <p className="text-xs text-muted-foreground">
-                                  Email
-                                </p>
-                                <p className="text-sm font-medium">
-                                  {doc.email}
-                                </p>
-                              </div>
-                            </div>
-                            {chamber.emergencyPhone && (
+                            {chamber.emergency_phone && (
                               <div className="flex items-center gap-3">
                                 <PhoneCall
                                   className={`w-4 h-4 ${iconColorClass} shrink-0`}
@@ -4504,7 +4540,7 @@ export default function LandingPage({
                                     Emergency
                                   </p>
                                   <p className="text-sm font-medium">
-                                    {chamber.emergencyPhone}
+                                    {chamber.emergency_phone}
                                   </p>
                                 </div>
                               </div>
@@ -4531,12 +4567,19 @@ export default function LandingPage({
             <DialogHeader>
               <DialogTitle>
                 {editChamberIdx === -1 ? "Add Chamber" : "Edit Chamber"} —{" "}
-                {editChamberKey === "arman"
-                  ? "Dr. Arman Kabir"
-                  : "Dr. Samia Shikder"}
+                {publishedDoctors.find((profile) =>
+                  (profile.doctor_id ?? profile.id) === editChamberKey
+                )?.name ?? "Doctor"}
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
+              <div className="space-y-1.5">
+                <Label>Name (English)</Label>
+                <Input
+                  value={chamberEditForm.nameEn}
+                  onChange={(e) => setChamberEditForm((f) => ({ ...f, nameEn: e.target.value }))}
+                />
+              </div>
               <div className="space-y-1.5">
                 <Label>Name (Bangla)</Label>
                 <Input
@@ -4594,6 +4637,24 @@ export default function LandingPage({
                 />
               </div>
               <div className="space-y-1.5">
+                <Label>Visiting Days</Label>
+                <Input value={chamberEditForm.visitingDays}
+                  onChange={(e) => setChamberEditForm((f) => ({ ...f, visitingDays: e.target.value }))}
+                  placeholder="Saturday-Thursday" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label>Opening Time</Label>
+                  <Input type="time" value={chamberEditForm.opensAt}
+                    onChange={(e) => setChamberEditForm((f) => ({ ...f, opensAt: e.target.value }))} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Closing Time</Label>
+                  <Input type="time" value={chamberEditForm.closesAt}
+                    onChange={(e) => setChamberEditForm((f) => ({ ...f, closesAt: e.target.value }))} />
+                </div>
+              </div>
+              <div className="space-y-1.5">
                 <Label>Phone</Label>
                 <Input
                   value={chamberEditForm.phone}
@@ -4648,47 +4709,73 @@ export default function LandingPage({
                   />
                 </div>
               </div>
+              <div className="space-y-1.5">
+                <Label>Google Maps URL</Label>
+                <Input value={chamberEditForm.googleMapsUrl}
+                  onChange={(e) => setChamberEditForm((f) => ({ ...f, googleMapsUrl: e.target.value }))}
+                  placeholder="https://maps.google.com/..." />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Appointment Instructions (English)</Label>
+                <Textarea value={chamberEditForm.appointmentInstructions}
+                  onChange={(e) => setChamberEditForm((f) => ({ ...f, appointmentInstructions: e.target.value }))} rows={2} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Appointment Instructions (Bangla)</Label>
+                <Textarea value={chamberEditForm.appointmentInstructionsBn}
+                  onChange={(e) => setChamberEditForm((f) => ({ ...f, appointmentInstructionsBn: e.target.value }))} rows={2} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex items-center gap-2 text-sm">
+                  <Input type="checkbox" className="h-4 w-4" checked={chamberEditForm.isActive}
+                    onChange={(e) => setChamberEditForm((f) => ({ ...f, isActive: e.target.checked }))} />
+                  Active
+                </label>
+                <div className="space-y-1.5">
+                  <Label>Display Order</Label>
+                  <Input type="number" min="0" value={chamberEditForm.displayOrder}
+                    onChange={(e) => setChamberEditForm((f) => ({ ...f, displayOrder: e.target.value }))} />
+                </div>
+              </div>
               <div className="flex gap-2 pt-2">
                 <Button
                   className="flex-1"
-                  onClick={() => {
+                  onClick={async () => {
                     if (!editChamberKey) return;
-                    const doc = allDocs[editChamberKey];
-                    const chambers = (doc.chambers as any[]) || [];
-                    if (editChamberIdx === -1) {
-                      // Add new
-                      const latNum = Number.parseFloat(chamberEditForm.lat);
-                      const lngNum = Number.parseFloat(chamberEditForm.lng);
-                      const newChamber = {
-                        ...chamberEditForm,
-                        id: Date.now().toString(),
-                        lat: !Number.isNaN(latNum) ? latNum : undefined,
-                        lng: !Number.isNaN(lngNum) ? lngNum : undefined,
-                      };
-                      updateChambers(editChamberKey, [...chambers, newChamber]);
-                    } else {
-                      // Update existing
-                      const latNum = Number.parseFloat(chamberEditForm.lat);
-                      const lngNum = Number.parseFloat(chamberEditForm.lng);
-                      const updated = chambers.map((c: any, i: number) =>
-                        i === editChamberIdx
-                          ? {
-                              ...c,
-                              ...chamberEditForm,
-                              lat: !Number.isNaN(latNum) ? latNum : c.lat,
-                              lng: !Number.isNaN(lngNum) ? lngNum : c.lng,
-                            }
-                          : c,
-                      );
-                      updateChambers(editChamberKey, updated);
+                    if (chamberSaving) return;
+                    setChamberSaving(true);
+                    try {
+                      await doctorProfileService.saveChamber({
+                        id: editChamberIdx === -1 ? 0 : Number(chamberEditForm.id),
+                        doctor_profile_id: editChamberKey,
+                        name_en: chamberEditForm.nameEn,
+                        name_bn: chamberEditForm.nameBn,
+                        address_en: chamberEditForm.address,
+                        address_bn: chamberEditForm.addressBn,
+                        phone: chamberEditForm.phone,
+                        emergency_phone: chamberEditForm.emergencyPhone,
+                        visiting_days: chamberEditForm.visitingDays || chamberEditForm.visitingHours,
+                        opens_at: chamberEditForm.opensAt,
+                        closes_at: chamberEditForm.closesAt,
+                        latitude: chamberEditForm.lat === "" ? null : Number(chamberEditForm.lat),
+                        longitude: chamberEditForm.lng === "" ? null : Number(chamberEditForm.lng),
+                        google_maps_url: chamberEditForm.googleMapsUrl,
+                        appointment_instructions: chamberEditForm.appointmentInstructions,
+                        appointment_instructions_bn: chamberEditForm.appointmentInstructionsBn,
+                        is_active: chamberEditForm.isActive,
+                        display_order: Number(chamberEditForm.displayOrder || 0),
+                      });
+                      const result = await doctorProfileService.publicList();
+                      setPublishedDoctors(result.doctors);
+                      setEditChamberKey(null);
+                      toast.success(editChamberIdx === -1 ? "Chamber added" : "Chamber updated");
+                    } catch (error) {
+                      toast.error(error instanceof Error ? error.message : "Could not save chamber.");
+                    } finally {
+                      setChamberSaving(false);
                     }
-                    setEditChamberKey(null);
-                    toast.success(
-                      editChamberIdx === -1
-                        ? "Chamber added"
-                        : "Chamber updated",
-                    );
                   }}
+                  disabled={chamberSaving}
                   data-ocid="chamber.confirm_button"
                 >
                   Save
@@ -4842,6 +4929,11 @@ export default function LandingPage({
                     <p className="text-muted-foreground text-sm mb-4">
                       Our staff will confirm your appointment shortly.
                     </p>
+                    {chamberForm.chamber && (
+                      <p className="text-foreground text-sm mb-4">
+                        {chamberForm.chamber}
+                      </p>
+                    )}
                     <Button
                       variant="outline"
                       size="sm"
@@ -4941,6 +5033,7 @@ export default function LandingPage({
 																				)
 																			: null,
                                     chamber: "",
+                                    chamberId: null,
                                   };
                                 })
                               }
@@ -4966,16 +5059,13 @@ export default function LandingPage({
                             </Select>
                           </div>
                           {(() => {
-                            const dKey =
-                              chamberForm.doctor === "Dr. Arman Kabir"
-                                ? "arman"
-                                : chamberForm.doctor === "Dr. Samia Shikder"
-                                  ? "samia"
-                                  : null;
-                            const dChambers = dKey
-                              ? (allDocs[dKey as "arman" | "samia"]
-                                  ?.chambers as any[]) || []
-                              : [];
+                            const selectedDoctor = chamberForm.doctorProfileId
+                              ? publishedDoctors.find(
+                                  (profile) =>
+                                    (profile.doctor_id ?? profile.id) === chamberForm.doctorProfileId,
+                                )
+                              : null;
+                            const dChambers = selectedDoctor?.chambers ?? [];
                             if (dChambers.length === 0) return null;
                             return (
                               <div className="space-y-1.5">
@@ -4987,30 +5077,32 @@ export default function LandingPage({
 																	চেম্বার
 																</span>
                                 <Select
-                                  value={chamberForm.chamber}
-                                  onValueChange={(v) =>
+                                  value={chamberForm.chamberId ? String(chamberForm.chamberId) : ""}
+                                  onValueChange={(v) => {
+                                    const chamber = dChambers.find((item) => String(item.id) === v);
                                     setChamberForm((f) => ({
                                       ...f,
-                                      chamber: v,
-                                    }))
-                                  }
+                                      chamberId: chamber ? chamber.id : null,
+                                      chamber: chamber
+                                        ? (language === "bn" && chamber.name_bn
+                                            ? chamber.name_bn
+                                            : chamber.name_en || chamber.address_en || chamber.address_bn || "")
+                                        : "",
+                                    }));
+                                  }}
                                 >
                                   <SelectTrigger data-ocid="appointments.chamber.chamber_select">
                                     <SelectValue placeholder="Select chamber" />
                                   </SelectTrigger>
                                   <SelectContent>
-                                    {dChambers.map((ch: any, i: number) => (
+                                    {dChambers.map((ch, i) => (
                                       <SelectItem
-                                        key={ch.id || i}
-                                        value={
-                                          ch.address ||
-                                          ch.nameBn ||
-                                          `Chamber ${i + 1}`
-                                        }
+                                        key={ch.id}
+                                        value={String(ch.id)}
                                       >
-                                        {ch.address ||
-                                          ch.nameBn ||
-                                          `Chamber ${i + 1}`}
+                                        {language === "bn" && ch.name_bn
+                                          ? ch.name_bn
+                                          : ch.name_en || ch.address_en || ch.address_bn || `Chamber ${i + 1}`}
                                       </SelectItem>
                                     ))}
                                   </SelectContent>

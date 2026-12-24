@@ -71,6 +71,10 @@ export interface DoctorProfile {
 		latitude?: number;
 		longitude?: number;
 		google_maps_url?: string;
+		appointment_instructions?: string;
+		appointment_instructions_bn?: string;
+		is_active?: boolean | number;
+		display_order?: number;
 	}>;
 }
 
@@ -187,7 +191,7 @@ export const doctorProfileService = {
 	permanentDelete: (id: number) =>
 		post("/doctor-profiles/permanent-delete.php", { id, confirm: true }),
 	saveChamber: (chamber: Record<string, unknown>) =>
-		post<{ id: number }>("/doctor-profiles/chamber-save.php", chamber),
+		post<{ id: number; chamber?: Record<string, unknown> }>("/doctor-profiles/chamber-save.php", chamber),
 	linkStatus: () =>
 		get<DoctorProfileLinkStatus>("/doctor-profiles/link-status.php"),
 	requestLink: (doctorProfileId: number) =>

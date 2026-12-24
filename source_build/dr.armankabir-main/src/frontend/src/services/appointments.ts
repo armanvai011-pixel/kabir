@@ -86,6 +86,7 @@ export interface PublicAppointmentRequest {
 export interface CreatePublicAppointmentRequest {
   bookingType: 'chamber' | 'admitted';
   doctorProfileId?: number;
+  chamberId?: number;
   patientName: string;
   patientPhone: string;
   doctor?: string;
@@ -143,6 +144,7 @@ export const appointmentService = {
     return post<{ id: number }>('/appointments/public_create.php', {
       booking_type: data.bookingType,
       doctor_profile_id: data.doctorProfileId,
+      chamber_id: data.chamberId ?? null,
       patient_name: data.patientName,
       patient_phone: data.patientPhone,
       appointment_date: data.appointmentDate,

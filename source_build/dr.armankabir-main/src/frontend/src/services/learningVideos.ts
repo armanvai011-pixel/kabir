@@ -44,6 +44,17 @@ export interface LearningVideoPlayback {
   duration_seconds: number;
 }
 
+export interface LearningVideoCatalog {
+  videos: LearningVideo[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    total_pages: number;
+  };
+  categories: string[];
+}
+
 export interface MedicalRecommendation {
   id: number;
   video_id: number;
@@ -61,11 +72,13 @@ export interface MedicalRecommendation {
   doctor_name?: string;
   acknowledged?: number;
   is_read?: number;
+  is_bookmarked?: number;
 }
 
 export interface MedicalVideoDetail {
   recommendation: Record<string, unknown> & {
     id: number;
+    video_id: number;
     title: string;
     description: string;
     detailed_description: string | null;
@@ -80,11 +93,13 @@ export interface MedicalVideoDetail {
 }
 
 export const learningVideoService = {
-  async list(): Promise<LearningVideo[]> {
-    const result = await get<{ videos: LearningVideo[] }>(
-      "/learning-videos/list.php",
-    );
-    return result.videos;
+  async list(search = "", category = "", page = 1, limit = 12): Promise<LearningVideoCatalog> {
+    return get<LearningVideoCatalog>("/learning-videos/list.php", {
+      search,
+      category,
+      page,
+      limit,
+    });
   },
 
   async getPlayback(id: number): Promise<LearningVideoPlayback> {

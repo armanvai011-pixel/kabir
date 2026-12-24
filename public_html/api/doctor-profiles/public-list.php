@@ -22,6 +22,19 @@ try {
         'decorateDoctorProfileIdentity',
         $stmt->fetchAll(PDO::FETCH_ASSOC)
     );
+    foreach ($doctors as &$doctor) {
+        $chambers = $db->prepare(
+            "SELECT id,name_en,name_bn,address_en,address_bn,phone,emergency_phone,
+                    visiting_days,opens_at,closes_at,latitude,longitude,google_maps_url,
+                    appointment_instructions,appointment_instructions_bn,is_active,display_order
+             FROM doctor_chambers
+             WHERE doctor_profile_id=:doctor_profile_id AND is_active=1
+             ORDER BY display_order ASC,id ASC"
+        );
+        $chambers->execute([':doctor_profile_id' => (int) $doctor['id']]);
+        $doctor['chambers'] = $chambers->fetchAll(PDO::FETCH_ASSOC);
+    }
+    unset($doctor);
     successResponse(['doctors' => $doctors], 'Published doctors retrieved');
 } catch (Throwable $e) {
     error_log('Doctor profile public list failed: ' . $e->getMessage());

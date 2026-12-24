@@ -1,6 +1,7 @@
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -19,9 +20,12 @@ import {
   LockKeyhole,
   Play,
   RefreshCw,
+  Search,
   Video,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 
 function formatDuration(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
@@ -44,12 +48,25 @@ export default function MedicalVideoLibrary({
     null,
   );
   const [openingId, setOpeningId] = useState<number | null>(null);
+  const [searchInput, setSearchInput] = useState("");
+  const [submittedSearch, setSubmittedSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const [categories, setCategories] = useState<string[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const limit = 12;
 
-  const loadCatalog = useCallback(async () => {
+  const loadCatalog = useCallback(async (search = "", selectedCategory = "", requestedPage = 1) => {
     setLoading(true);
     setError("");
     try {
-      setVideos(await learningVideoService.list());
+      const result = await learningVideoService.list(search, selectedCategory, requestedPage, limit);
+      setVideos(result.videos);
+      setCategories(result.categories);
+      setTotal(result.pagination.total);
+      setTotalPages(result.pagination.total_pages);
+      setPage(result.pagination.page);
     } catch (loadError) {
       setError(
         loadError instanceof Error
@@ -62,8 +79,17 @@ export default function MedicalVideoLibrary({
   }, []);
 
   useEffect(() => {
-    void loadCatalog();
+    void loadCatalog("", "", 1);
   }, [loadCatalog]);
+
+  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = searchInput.trim();
+    if (!trimmed) return;
+    setSubmittedSearch(trimmed);
+    setPage(1);
+    void loadCatalog(trimmed, category, 1);
+  };
 
   const openVideo = async (video: LearningVideo) => {
     setOpeningId(video.id);
@@ -146,6 +172,81 @@ export default function MedicalVideoLibrary({
           </Button>
         </div>
 
+        {!showMyVideos && (
+          <div className="mb-6 rounded-2xl border bg-white p-4">
+            <form onSubmit={submitSearch} className="flex flex-col gap-3 md:flex-row md:items-end">
+              <div className="min-w-0 flex-1">
+                <label htmlFor="medical-video-search" className="sr-only">
+                  Search medical videos
+                </label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="medical-video-search"
+                    value={searchInput}
+                    maxLength={100}
+                    onChange={(event) => setSearchInput(event.target.value)}
+                    placeholder="Search medical videos, health topics or conditions..."
+                    className="pl-9"
+                    data-ocid="medical_videos.search_input"
+                  />
+                </div>
+              </div>
+              <div className="md:w-48">
+                <label htmlFor="medical-video-category" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Category
+                </label>
+                <select
+                  id="medical-video-category"
+                  value={category}
+                  onChange={(event) => {
+                    const nextCategory = event.target.value;
+                    setCategory(nextCategory);
+                    setPage(1);
+                    void loadCatalog(submittedSearch, nextCategory, 1);
+                  }}
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="">All categories</option>
+                  {categories.map((item) => (
+                    <option key={item} value={item}>{item}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex gap-2">
+                <Button type="submit" className="gap-2" data-ocid="medical_videos.search_button">
+                  <Search className="h-4 w-4" />
+                  Search
+                </Button>
+                {(submittedSearch !== "" || category !== "" || searchInput !== "") && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="gap-2"
+                    onClick={() => {
+                      setSearchInput("");
+                      setSubmittedSearch("");
+                      setCategory("");
+                      setPage(1);
+                      void loadCatalog("", "", 1);
+                    }}
+                    data-ocid="medical_videos.clear_search_button"
+                  >
+                    <X className="h-4 w-4" />
+                    Clear Search
+                  </Button>
+                )}
+              </div>
+            </form>
+            {!loading && !error && (
+              <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">
+                {total} {total === 1 ? "result" : "results"}
+                {submittedSearch ? ` for “${submittedSearch}”` : ""}
+              </p>
+            )}
+          </div>
+        )}
+
         {error && !showMyVideos && (
           <Alert variant="destructive" className="mb-5">
             <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
@@ -154,7 +255,7 @@ export default function MedicalVideoLibrary({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => void loadCatalog()}
+                onClick={() => void loadCatalog(submittedSearch, category, page)}
               >
                 <RefreshCw className="mr-2 h-4 w-4" /> Retry
               </Button>
@@ -180,7 +281,9 @@ export default function MedicalVideoLibrary({
           <div className="rounded-2xl border border-dashed bg-white px-6 py-10 text-center text-sm text-muted-foreground">
             {showMyVideos
               ? "No videos are available in your library yet."
-              : "Educational videos will appear here soon."}
+              : submittedSearch || category
+                ? "No matching medical videos found."
+                : "Educational videos will appear here soon."}
           </div>
         )}
 
@@ -273,6 +376,30 @@ export default function MedicalVideoLibrary({
                 </div>
               </article>
             ))}
+          </div>
+        )}
+
+        {!showMyVideos && totalPages > 1 && (
+          <div className="mt-6 flex items-center justify-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading || page <= 1}
+              onClick={() => void loadCatalog(submittedSearch, category, page - 1)}
+            >
+              Previous
+            </Button>
+            <span className="text-sm text-muted-foreground">
+              Page {page} of {totalPages}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading || page >= totalPages}
+              onClick={() => void loadCatalog(submittedSearch, category, page + 1)}
+            >
+              Next
+            </Button>
           </div>
         )}
       </div>

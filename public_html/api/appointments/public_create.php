@@ -49,6 +49,14 @@ $doctorProfileId = (int) ($input['doctor_profile_id'] ?? $input['doctorId'] ?? 0
 if ($bookingType === 'chamber' && $doctorProfileId < 1) {
     errorResponse('Choose a valid doctor for chamber appointments.', 422);
 }
+$chamberId = filter_var(
+    $input['chamber_id'] ?? $input['chamberId'] ?? null,
+    FILTER_VALIDATE_INT,
+    ['options' => ['min_range' => 1]]
+);
+if ($bookingType === 'chamber' && $chamberId === false) {
+    errorResponse('Choose a valid chamber for the appointment.', 422);
+}
 $appointmentDate = $readText('appointment_date', 10, true);
 $date = DateTimeImmutable::createFromFormat('!Y-m-d', $appointmentDate);
 $dateErrors = DateTimeImmutable::getLastErrors();
@@ -70,6 +78,7 @@ if ($appointmentTime !== '' && !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $app
 $details = [
     'booking_type' => $bookingType,
     'doctor_profile_id' => $doctorProfileId,
+    'chamber_id' => (int) ($input['chamber_id'] ?? 0),
     'chamber' => $readText('chamber', 255),
     'reason' => $readText('reason', 2000),
     'hospital_name' => $readText('hospital_name', 255),
@@ -85,6 +94,7 @@ try {
     $result = createCentralAppointment($db, $actor, [
         'booking_type' => 'chamber',
         'doctor_profile_id' => $doctorProfileId,
+        'chamber_id' => $details['chamber_id'] > 0 ? $details['chamber_id'] : null,
         'patient_name' => $patientName,
         'patient_phone' => $patientPhone,
         'appointment_date' => $appointmentDate,

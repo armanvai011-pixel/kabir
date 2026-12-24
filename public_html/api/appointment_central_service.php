@@ -341,7 +341,7 @@ function createCentralAppointment(PDO $db, array $actor, array $input): array
     }
     if ($chamberId !== null) {
         $chamberStmt = $db->prepare(
-            'SELECT id FROM doctor_chambers '
+            'SELECT id,name_en,name_bn,address_en,address_bn '
             . 'WHERE id=:id AND doctor_profile_id=:doctor_profile_id '
             . 'AND is_active=1 LIMIT 1'
         );
@@ -349,7 +349,8 @@ function createCentralAppointment(PDO $db, array $actor, array $input): array
             ':id' => (int) $chamberId,
             ':doctor_profile_id' => (int) $doctorProfile['id'],
         ]);
-        if (!$chamberStmt->fetchColumn()) {
+        $chamberRow = $chamberStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$chamberRow) {
             errorResponse('The selected chamber is not available for this doctor.', 422);
         }
     }
@@ -528,6 +529,29 @@ function createCentralAppointment(PDO $db, array $actor, array $input): array
     $chamber = trim((string) (
         $input['chamber'] ?? $input['chamber_name'] ?? ''
     ));
+    if ($chamberId !== null) {
+        $chamberStmt = $db->prepare(
+            'SELECT name_en,name_bn,address_en,address_bn '
+            . 'FROM doctor_chambers '
+            . 'WHERE id=:id AND doctor_profile_id=:doctor_profile_id '
+            . 'AND is_active=1 LIMIT 1'
+        );
+        $chamberStmt->execute([
+            ':id' => (int) $chamberId,
+            ':doctor_profile_id' => (int) $doctorProfile['id'],
+        ]);
+        $chamberRow = $chamberStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$chamberRow) {
+            errorResponse('The selected chamber is not available for this doctor.', 422);
+        }
+        $chamber = trim((string) (
+            $chamberRow['name_en']
+            ?: $chamberRow['name_bn']
+            ?: $chamberRow['address_en']
+            ?: $chamberRow['address_bn']
+            ?: ('Chamber #' . (int) $chamberId)
+        ));
+    }
 
     $details = [
         'doctor_profile_id' => (int) $doctorProfile['id'],

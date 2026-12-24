@@ -99,6 +99,8 @@ try {
         ':price' => $price,
         ':currency' => $currency,
         ':is_published' => $published ? 1 : 0,
+        ':publication_status' => $published ? 'published' : 'draft',
+        ':archived_at' => null,
     ];
 
     if ($id !== null) {
@@ -108,7 +110,8 @@ try {
             . 'category = :category, youtube_video_id = :youtube_video_id, youtube_url = :youtube_url, '
             . 'thumbnail_url = :thumbnail_url, duration_seconds = :duration_seconds, '
             . 'access_type = :access_type, price = :price, currency = :currency, '
-            . 'is_published = :is_published WHERE id = :id AND deleted_at IS NULL'
+            . 'is_published = :is_published, publication_status = :publication_status, '
+            . 'archived_at = :archived_at WHERE id = :id AND deleted_at IS NULL'
         );
         $stmt->execute($values);
         if ($stmt->rowCount() === 0) {
@@ -125,9 +128,11 @@ try {
     $stmt = $db->prepare(
         'INSERT INTO learning_videos '
         . '(title, description, category, youtube_video_id, youtube_url, thumbnail_url, '
-        . 'duration_seconds, access_type, price, currency, is_published, created_by) '
+        . 'duration_seconds, access_type, price, currency, is_published, publication_status, '
+        . 'archived_at, created_by) '
         . 'VALUES (:title, :description, :category, :youtube_video_id, :youtube_url, :thumbnail_url, '
-        . ':duration_seconds, :access_type, :price, :currency, :is_published, :created_by)'
+        . ':duration_seconds, :access_type, :price, :currency, :is_published, '
+        . ':publication_status, :archived_at, :created_by)'
     );
     $stmt->execute($values);
     successResponse(['id' => (int) $db->lastInsertId()], 'Video created');

@@ -6,6 +6,13 @@ ALTER TABLE learning_videos
   ADD COLUMN IF NOT EXISTS publication_status VARCHAR(20) NOT NULL DEFAULT 'draft' AFTER is_published,
   ADD COLUMN IF NOT EXISTS archived_at DATETIME NULL;
 
+-- Existing published records created before publication_status was introduced.
+UPDATE learning_videos
+SET publication_status = 'published'
+WHERE is_published = 1
+  AND deleted_at IS NULL
+  AND (publication_status IS NULL OR publication_status = 'draft');
+
 CREATE TABLE IF NOT EXISTS learning_video_advice (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   video_id BIGINT UNSIGNED NOT NULL,
