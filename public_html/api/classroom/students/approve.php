@@ -56,6 +56,17 @@ try {
         . 'WHERE id = :student_id'
     );
     $updateStmt->execute([':student_id' => $studentId]);
+    {
+        $accountAuditStmt = $db->prepare(
+            'UPDATE classroom_students SET account_approved_by=:approved_by,'
+            . 'account_approved_at=NOW(),account_rejection_reason=NULL,account_suspension_reason=NULL '
+            . 'WHERE id=:student_id'
+        );
+        $accountAuditStmt->execute([
+            ':approved_by' => (int) $admin['id'],
+            ':student_id' => $studentId,
+        ]);
+    }
     
     // Also update the user's registration_status
     $userUpdate = $db->prepare(

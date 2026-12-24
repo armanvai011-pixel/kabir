@@ -42,6 +42,28 @@ try {
         $where[] = 'p.draft_owner_user_id = :owner_id';
         $params[':owner_id'] = $user['id'];
     }
+    if (($user['session_type'] ?? '') === 'user'
+        && in_array((string) ($user['role'] ?? ''), doctorRoles(), true)) {
+        $ownProfile = resolveDoctorProfileForUser($db, (int) ($user['id'] ?? 0));
+        if (!$ownProfile) errorResponse('No unique active doctor profile is linked to this account.', 403);
+        $ownership = [];
+        if (doctorIdentityTableColumnExists($db, 'prescriptions', 'prescribing_doctor_profile_id')) {
+            $ownership[] = 'p.prescribing_doctor_profile_id=:own_profile_id';
+            $params[':own_profile_id'] = (int) $ownProfile['id'];
+        }
+        if (doctorIdentityTableColumnExists($db, 'prescriptions', 'signing_doctor_profile_id')) {
+            $ownership[] = 'p.signing_doctor_profile_id=:own_profile_id';
+            $params[':own_profile_id'] = (int) $ownProfile['id'];
+        }
+        $legacyDoctorId = resolveLegacyUserIdForDoctorProfile($db, (int) $ownProfile['id']);
+        if ($legacyDoctorId !== null) {
+            $ownership[] = 'p.prescribed_by=:own_doctor_id';
+            $ownership[] = 'p.signed_by=:own_doctor_id';
+            $params[':own_doctor_id'] = $legacyDoctorId;
+        }
+        if (!$ownership) errorResponse('No canonical prescription doctor identity is available.', 500);
+        $where[] = '(' . implode(' OR ', $ownership) . ')';
+    }
     $search = trim((string)getParam('search', ''));
     if ($search !== '') {
         $where[] = '(p.diagnosis LIKE :search OR p.reference_number LIKE :search2 OR EXISTS (

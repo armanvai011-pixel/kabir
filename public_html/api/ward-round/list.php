@@ -30,6 +30,23 @@ try {
         $where .= ' AND wr.admission_id=:admission_id';
         $params[':admission_id'] = $admissionId;
     }
+    if (($user['session_type'] ?? '') === 'user'
+        && in_array((string) ($user['role'] ?? ''), doctorRoles(), true)) {
+        $ownProfile = resolveDoctorProfileForUser($db, (int) ($user['id'] ?? 0));
+        if (!$ownProfile) errorResponse('No unique active doctor profile is linked to this account.', 403);
+        $ownership = [];
+        if (doctorIdentityTableColumnExists($db, 'ward_rounds', 'responsible_doctor_profile_id')) {
+            $ownership[] = 'wr.responsible_doctor_profile_id=:own_profile_id';
+            $params[':own_profile_id'] = (int) $ownProfile['id'];
+        }
+        $legacyDoctorId = resolveLegacyUserIdForDoctorProfile($db, (int) $ownProfile['id']);
+        if ($legacyDoctorId !== null) {
+            $ownership[] = 'wr.doctor_id=:own_doctor_id';
+            $params[':own_doctor_id'] = $legacyDoctorId;
+        }
+        if (!$ownership) errorResponse('No canonical ward-round doctor identity is available.', 500);
+        $where .= ' AND (' . implode(' OR ', $ownership) . ')';
+    }
     $stmt = $db->prepare(
         'SELECT wr.*, u.full_name AS doctor_name
          FROM ward_rounds wr

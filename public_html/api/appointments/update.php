@@ -45,6 +45,15 @@ try {
     if (!empty($existing['patient_id'])) {
         requirePatientScope($user, (int) $existing['patient_id']);
     }
+    if (($user['session_type'] ?? '') === 'user'
+        && in_array((string) ($user['role'] ?? ''), doctorRoles(), true)) {
+        $ownProfile = resolveDoctorProfileForUser($db, (int) ($user['id'] ?? 0));
+        $appointmentProfileId = (int) ($existing['doctor_profile_id'] ?? 0);
+        if (!$ownProfile || $appointmentProfileId !== (int) $ownProfile['id']) {
+            errorResponse('Access denied. This appointment belongs to another doctor.', 403);
+        }
+        unset($input['doctor_profile_id'], $input['doctorId'], $input['doctor_id']);
+    }
     if (!empty($input['patient_id'])) {
         requirePatientScope($user, (int) $input['patient_id']);
     }

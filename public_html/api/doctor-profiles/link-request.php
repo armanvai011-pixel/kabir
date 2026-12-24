@@ -19,12 +19,8 @@ $profileId = filter_var(
     FILTER_VALIDATE_INT,
     ['options' => ['min_range' => 1]]
 );
-$email = strtolower(trim((string) ($input['gmail'] ?? $input['email'] ?? '')));
 if ($profileId === false || $profileId === null) {
     errorResponse('A valid doctor profile is required.', 422);
-}
-if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !str_ends_with($email, '@gmail.com')) {
-    errorResponse('A valid Gmail address is required.', 422);
 }
 
 try {
@@ -40,15 +36,16 @@ try {
         errorResponse('Your Doctor account is inactive or does not have Doctor access.', 403);
     }
     if (empty($user['email_verified_at'])) {
-        errorResponse('Your Gmail address must be verified before requesting a profile link.', 403);
+        errorResponse('Your login email must be verified before requesting a profile link.', 403);
     }
-    if (strtolower(trim((string) $user['email'])) !== $email) {
-        errorResponse('The submitted Gmail address does not match your verified account.', 403);
+    $email = strtolower(trim((string) $user['email']));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        errorResponse('Your account does not have a valid login email.', 403);
     }
 
     $db->beginTransaction();
     $profileStmt = $db->prepare(
-        'SELECT id, name, name_bn, slug, user_id, status, suspended_at, archived_at, deleted_at
+        'SELECT id, name, name_bn, slug, user_id, account_email, status, suspended_at, archived_at, deleted_at
          FROM doctor_profiles WHERE id=:id FOR UPDATE'
     );
     $profileStmt->execute([':id' => (int) $profileId]);
@@ -61,8 +58,9 @@ try {
     if (!empty($profile['user_id'])) {
         errorResponse('This doctor profile is already linked to an internal account.', 409);
     }
-    if (!doctorProfileLinkNameMatches($profile, $user)) {
-        errorResponse('The selected public profile does not match your Doctor account.', 422);
+    $accountEmail = strtolower(trim((string) ($profile['account_email'] ?? '')));
+    if ($accountEmail === '' || $accountEmail !== $email) {
+        errorResponse('Your verified login email does not match this profile.', 422);
     }
 
     $conflict = $db->prepare(

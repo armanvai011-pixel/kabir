@@ -25,10 +25,29 @@ $pagination = getPaginationParams();
 
 try {
     $db = Database::getInstance();
+    $visitWhere = 'v.patient_id = :patient_id';
+    $visitParams = [':patient_id' => $patientId];
+    if (($user['session_type'] ?? '') === 'user'
+        && in_array((string) ($user['role'] ?? ''), doctorRoles(), true)) {
+        $ownProfile = resolveDoctorProfileForUser($db, (int) ($user['id'] ?? 0));
+        if (!$ownProfile) errorResponse('No unique active doctor profile is linked to this account.', 403);
+        $ownership = [];
+        if (doctorIdentityTableColumnExists($db, 'visits', 'responsible_doctor_profile_id')) {
+            $ownership[] = 'v.responsible_doctor_profile_id=:own_profile_id';
+            $visitParams[':own_profile_id'] = (int) $ownProfile['id'];
+        }
+        $legacyDoctorId = resolveLegacyUserIdForDoctorProfile($db, (int) $ownProfile['id']);
+        if ($legacyDoctorId !== null) {
+            $ownership[] = 'v.created_by=:own_doctor_id';
+            $visitParams[':own_doctor_id'] = $legacyDoctorId;
+        }
+        if (!$ownership) errorResponse('No canonical visit doctor identity is available.', 500);
+        $visitWhere .= ' AND (' . implode(' OR ', $ownership) . ')';
+    }
     
     // Count total
-    $countStmt = $db->prepare('SELECT COUNT(*) as total FROM visits WHERE patient_id = :patient_id');
-    $countStmt->execute([':patient_id' => $patientId]);
+    $countStmt = $db->prepare('SELECT COUNT(*) as total FROM visits v WHERE ' . $visitWhere);
+    $countStmt->execute($visitParams);
     $total = (int)$countStmt->fetch()['total'];
     
     // Get visits
@@ -36,11 +55,11 @@ try {
         SELECT v.*, u.full_name as doctor_name
         FROM visits v
         LEFT JOIN users u ON v.created_by = u.id
-        WHERE v.patient_id = :patient_id
+        WHERE ' . $visitWhere . '
         ORDER BY v.visit_date DESC, v.created_at DESC
         LIMIT :limit OFFSET :offset
     ');
-    $stmt->bindValue(':patient_id', $patientId, PDO::PARAM_INT);
+    foreach ($visitParams as $key => $value) $stmt->bindValue($key, $value);
     $stmt->bindValue(':limit', $pagination['limit'], PDO::PARAM_INT);
     $stmt->bindValue(':offset', $pagination['offset'], PDO::PARAM_INT);
     $stmt->execute();

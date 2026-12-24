@@ -2769,7 +2769,7 @@ function DoctorProfileLinkPanel() {
     }
     setSubmitting(true);
     try {
-      await doctorProfileService.requestLink(selectedId, currentDoctor.email);
+      await doctorProfileService.requestLink(selectedId);
       const nextStatus = await doctorProfileService.linkStatus();
       setStatus(nextStatus);
       toast.success("Link request submitted for administrator approval.");
@@ -2809,13 +2809,13 @@ function DoctorProfileLinkPanel() {
             </Select>
           </div>
           <div>
-            <Label>Verified Gmail</Label>
+            <Label>Verified login email</Label>
             <Input value={currentDoctor?.email ?? ""} readOnly />
           </div>
           <Button disabled={submitting || !status?.email_verified} onClick={() => void submitRequest()}>
             {submitting ? "Submitting…" : "Request link"}
           </Button>
-          {!status?.email_verified && <p className="sm:col-span-3 text-xs text-destructive">Your account Gmail must be verified before requesting a link.</p>}
+          {!status?.email_verified && <p className="sm:col-span-3 text-xs text-destructive">Your account email must be verified before requesting a link.</p>}
         </div>
       )}
     </div>

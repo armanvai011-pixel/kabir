@@ -29,7 +29,7 @@ try {
     $doctor = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$doctor) errorResponse('Doctor profile not found or unpublished.', 404);
     $doctor = decorateDoctorProfileIdentity($doctor);
-    foreach (['created_by','updated_by','deleted_at','archived_at','status','homepage_visible','is_featured','display_order','presentation_level','user_id','suspended_by','suspended_at'] as $key) {
+    foreach (['created_by','updated_by','deleted_at','archived_at','status','homepage_visible','is_featured','display_order','presentation_level','user_id','account_email','suspended_by','suspended_at'] as $key) {
         unset($doctor[$key]);
     }
     $chambers = $db->prepare(
@@ -42,33 +42,32 @@ try {
     );
     $chambers->execute([':doctor_id' => (int) $doctor['id']]);
     $doctor['chambers'] = $chambers->fetchAll(PDO::FETCH_ASSOC);
-    if (!empty($doctor['doctor_key'])) {
-        if (doctorIdentityTableColumnExists($db, 'doctor_cvs', 'doctor_profile_id')) {
-            $cv = $db->prepare(
-                "SELECT id,pdf_path,is_published,is_visible FROM doctor_cvs
-                 WHERE doctor_profile_id=:doctor_profile_id OR (doctor_profile_id IS NULL AND doctor_key=:key)
-                 ORDER BY CASE WHEN doctor_profile_id=:doctor_profile_id_order THEN 0 ELSE 1 END, id ASC
-                 LIMIT 1"
-            );
-            $cv->execute([
-                ':doctor_profile_id' => (int) $doctor['id'],
-                ':doctor_profile_id_order' => (int) $doctor['id'],
-                ':key' => $doctor['doctor_key'],
-            ]);
-        } else {
-            $cv = $db->prepare(
-                "SELECT id,pdf_path,is_published,is_visible FROM doctor_cvs
-                 WHERE doctor_key=:key LIMIT 1"
-            );
-            $cv->execute([':key' => $doctor['doctor_key']]);
-        }
-        $cvRow = $cv->fetch(PDO::FETCH_ASSOC);
-        $doctor['cv'] = ($cvRow && (int) $cvRow['is_published'] === 1 && (int) $cvRow['is_visible'] === 1)
-            ? ['id' => (int) $cvRow['id'], 'pdf_path' => (string) $cvRow['pdf_path']]
-            : null;
+    if (doctorIdentityTableColumnExists($db, 'doctor_cvs', 'doctor_profile_id')) {
+        $cv = $db->prepare(
+            "SELECT id,pdf_path,is_published,is_visible FROM doctor_cvs
+             WHERE doctor_profile_id=:doctor_profile_id
+                OR (doctor_profile_id IS NULL AND doctor_key=:key)
+             ORDER BY CASE WHEN doctor_profile_id=:doctor_profile_id_order THEN 0 ELSE 1 END, id ASC
+             LIMIT 1"
+        );
+        $cv->execute([
+            ':doctor_profile_id' => (int) $doctor['id'],
+            ':doctor_profile_id_order' => (int) $doctor['id'],
+            ':key' => (string) ($doctor['doctor_key'] ?? ''),
+        ]);
+    } elseif (!empty($doctor['doctor_key'])) {
+        $cv = $db->prepare(
+            "SELECT id,pdf_path,is_published,is_visible FROM doctor_cvs
+             WHERE doctor_key=:key LIMIT 1"
+        );
+        $cv->execute([':key' => $doctor['doctor_key']]);
     } else {
-        $doctor['cv'] = null;
+        $cv = null;
     }
+    $cvRow = $cv ? $cv->fetch(PDO::FETCH_ASSOC) : false;
+    $doctor['cv'] = ($cvRow && (int) $cvRow['is_published'] === 1 && (int) $cvRow['is_visible'] === 1)
+        ? ['id' => (int) $cvRow['id'], 'pdf_path' => (string) $cvRow['pdf_path']]
+        : null;
     successResponse(['doctor' => $doctor], 'Doctor profile retrieved');
 } catch (Throwable $e) {
     error_log('Doctor profile public detail failed: ' . $e->getMessage());

@@ -44,6 +44,7 @@ export interface DoctorProfile {
 	appointment_instructions?: string;
 	appointment_instructions_bn?: string;
 	public_contact?: string;
+	account_email?: string;
 	presentation_level?: "basic" | "complete" | "featured";
 	status?:
 		| "draft"
@@ -189,10 +190,10 @@ export const doctorProfileService = {
 		post<{ id: number }>("/doctor-profiles/chamber-save.php", chamber),
 	linkStatus: () =>
 		get<DoctorProfileLinkStatus>("/doctor-profiles/link-status.php"),
-	requestLink: (doctorProfileId: number, gmail: string) =>
+	requestLink: (doctorProfileId: number) =>
 		post<{ request_id: number; status: string }>(
 			"/doctor-profiles/link-request.php",
-			{ doctor_profile_id: doctorProfileId, gmail },
+			{ doctor_profile_id: doctorProfileId },
 		),
 	linkAction: (
 		action: "approve" | "reject" | "unlink",

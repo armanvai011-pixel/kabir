@@ -10,6 +10,7 @@ require_once __DIR__ . '/../database.php';
 require_once __DIR__ . '/../helpers.php';
 require_once __DIR__ . '/../auth/middleware.php';
 require_once __DIR__ . '/../appointment_central_service.php';
+require_once __DIR__ . '/../doctor_identity.php';
 
 handleCors();
 requireMethod('POST');
@@ -35,6 +36,14 @@ try {
     }
     if (!empty($existing['patient_id'])) {
         requirePatientScope($user, (int) $existing['patient_id']);
+    }
+    if (($user['session_type'] ?? '') === 'user'
+        && in_array((string) ($user['role'] ?? ''), doctorRoles(), true)) {
+        $ownProfile = resolveDoctorProfileForUser($db, (int) ($user['id'] ?? 0));
+        $appointmentProfileId = (int) ($existing['doctor_profile_id'] ?? 0);
+        if (!$ownProfile || $appointmentProfileId !== (int) $ownProfile['id']) {
+            errorResponse('Access denied. This appointment belongs to another doctor.', 403);
+        }
     }
     
     // Soft-delete: set status to cancelled

@@ -23,6 +23,25 @@ requirePatientReadScope($user, $patientId, 'view_results');
 
 try {
     $db = Database::getInstance();
+    $investigationWhere = 'i.patient_id = :patient_id';
+    $investigationParams = [':patient_id' => $patientId];
+    if (($user['session_type'] ?? '') === 'user'
+        && in_array((string) ($user['role'] ?? ''), doctorRoles(), true)) {
+        $ownProfile = resolveDoctorProfileForUser($db, (int) ($user['id'] ?? 0));
+        if (!$ownProfile) errorResponse('No unique active doctor profile is linked to this account.', 403);
+        $ownership = [];
+        if (doctorIdentityTableColumnExists($db, 'investigations', 'ordering_doctor_profile_id')) {
+            $ownership[] = 'i.ordering_doctor_profile_id=:own_profile_id';
+            $investigationParams[':own_profile_id'] = (int) $ownProfile['id'];
+        }
+        $legacyDoctorId = resolveLegacyUserIdForDoctorProfile($db, (int) $ownProfile['id']);
+        if ($legacyDoctorId !== null) {
+            $ownership[] = 'i.ordered_by=:own_doctor_id';
+            $investigationParams[':own_doctor_id'] = $legacyDoctorId;
+        }
+        if (!$ownership) errorResponse('No canonical investigation doctor identity is available.', 500);
+        $investigationWhere .= ' AND (' . implode(' OR ', $ownership) . ')';
+    }
     
     $canViewClinicalResults = hasPermission($user, 'view_investigation_results')
         || hasPermission($user, 'view_results');
@@ -47,13 +66,11 @@ try {
                ) as results
         FROM investigations i
         LEFT JOIN users u ON i.ordered_by = u.id
-        WHERE i.patient_id = :patient_id
+        WHERE ' . $investigationWhere . '
         ORDER BY i.ordered_at DESC
     ');
-    $stmt->execute([
-        ':patient_id' => $patientId,
-        ':can_view' => $canViewClinicalResults ? 1 : 0,
-    ]);
+    $investigationParams[':can_view'] = $canViewClinicalResults ? 1 : 0;
+    $stmt->execute($investigationParams);
     $investigations = $stmt->fetchAll();
     
     foreach ($investigations as &$inv) {

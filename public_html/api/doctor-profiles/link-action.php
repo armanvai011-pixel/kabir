@@ -81,7 +81,7 @@ try {
         errorResponse('This link request is not pending.', 409);
     }
     $profileStmt = $db->prepare(
-        'SELECT id, name, name_bn, user_id, status, suspended_at, archived_at, deleted_at
+        'SELECT id, name, name_bn, user_id, account_email, status, suspended_at, archived_at, deleted_at
          FROM doctor_profiles WHERE id=:id FOR UPDATE'
     );
     $profileStmt->execute([':id' => (int) $request['doctor_profile_id']]);
@@ -104,14 +104,16 @@ try {
         if (!empty($profile['user_id'])) {
             errorResponse('The doctor profile is already linked to another account.', 409);
         }
-        if (!doctorProfileLinkNameMatches($profile, $user)) {
-            errorResponse('The requested profile no longer matches the Doctor account.', 409);
-        }
         if ((int) $user['is_active'] !== 1
             || !in_array((string) $user['role'], doctorRoles(), true)
-            || empty($user['email_verified_at'])
-            || strtolower(trim((string) $user['email'])) !== strtolower(trim((string) $request['requested_email']))) {
+            || empty($user['email_verified_at'])) {
             errorResponse('The requested account no longer satisfies the linking requirements.', 409);
+        }
+        $verifiedEmail = strtolower(trim((string) $user['email']));
+        $profileEmail = strtolower(trim((string) ($profile['account_email'] ?? '')));
+        if ($profileEmail === '' || $profileEmail !== $verifiedEmail
+            || $verifiedEmail !== strtolower(trim((string) $request['requested_email']))) {
+            errorResponse('The account email or profile private email no longer matches.', 409);
         }
         $conflict = $db->prepare(
             'SELECT id FROM doctor_profiles WHERE user_id=:user_id AND id<>:profile_id LIMIT 1'

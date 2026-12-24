@@ -13,6 +13,7 @@
 require_once __DIR__ . '/../../config_loader.php';
 require_once __DIR__ . '/../../helpers.php';
 require_once __DIR__ . '/../../auth/middleware.php';
+require_once __DIR__ . '/../../doctor_identity.php';
 
 handleCors();
 requireMethod('POST');
@@ -22,7 +23,7 @@ checkRateLimit('classroom_signup_' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown'), 10,
 $input = getJsonInput();
 
 // Validate required fields
-$missing = validateRequired($input, ['name', 'email', 'password', 'student_id']);
+$missing = validateRequired($input, ['name', 'email', 'password', 'student_id', 'doctor_profile_id']);
 if ($missing) {
     errorResponse('Missing required fields', 400, [
         'missing_fields' => $missing,
@@ -33,6 +34,7 @@ $name = trim($input['name']);
 $email = sanitizeEmail($input['email']);
 $password = $input['password'];
 $studentId = trim($input['student_id']);
+$doctorProfileId = (int) ($input['doctor_profile_id'] ?? 0);
 if ($studentId === '') {
     errorResponse('Student ID is required.', 400);
 }
@@ -53,6 +55,13 @@ if ($passwordError) {
 
 // Check if email already exists in users table
 $db = Database::getInstance();
+$doctorProfile = resolveDoctorProfile($db, $doctorProfileId);
+if (!$doctorProfile
+    || (string) ($doctorProfile['status'] ?? '') !== 'published'
+    || !empty($doctorProfile['suspended_at'])
+    || !empty($doctorProfile['archived_at'])) {
+    errorResponse('The selected doctor classroom is unavailable.', 422);
+}
 $stmt = $db->prepare('SELECT id, email, registration_status FROM users WHERE email = :email LIMIT 1');
 $stmt->execute([':email' => $email]);
 $existing = $stmt->fetch();
@@ -95,25 +104,40 @@ if ($existing) {
         $stmtCheck->execute([':user_id' => $existing['id']]);
         if ($stmtCheck->fetchColumn()) {
             $updateStudent = $db->prepare('
-                UPDATE classroom_students SET student_id = :student_id, full_name = :full_name, status = "pending", approval_date = NULL, rejected_at = NULL, suspended_at = NULL WHERE user_id = :user_id
+                UPDATE classroom_students SET student_id = :student_id, full_name = :full_name, requested_doctor_profile_id = :doctor_profile_id, status = "pending", approval_date = NULL, rejected_at = NULL, suspended_at = NULL WHERE user_id = :user_id
             ');
             $updateStudent->execute([
                 ':student_id' => $studentId,
                 ':full_name' => $name,
+                ':doctor_profile_id' => $doctorProfileId,
                 ':user_id' => $existing['id'],
             ]);
+            $classroomStudentId = (int) $stmtCheck->fetchColumn();
         } else {
             $insertStudent = $db->prepare('
-                INSERT INTO classroom_students (user_id, student_id, full_name, email, status) 
-                VALUES (:user_id, :student_id, :full_name, :email, "pending")
+                INSERT INTO classroom_students (user_id, student_id, requested_doctor_profile_id, full_name, email, status) 
+                VALUES (:user_id, :student_id, :doctor_profile_id, :full_name, :email, "pending")
             ');
             $insertStudent->execute([
                 ':user_id' => $existing['id'],
                 ':student_id' => $studentId,
                 ':full_name' => $name,
+                ':doctor_profile_id' => $doctorProfileId,
                 ':email' => $email,
             ]);
+            $classroomStudentId = (int) $db->lastInsertId();
         }
+        $enrollmentUpsert = $db->prepare(
+            "INSERT INTO classroom_enrollment_requests "
+            . "(student_id,doctor_profile_id,status,is_active,requested_at) "
+            . "VALUES (:student_id,:doctor_profile_id,'pending',1,NOW()) "
+            . "ON DUPLICATE KEY UPDATE status='pending',is_active=1,decided_by_user_id=NULL,"
+            . "decided_at=NULL,decision_reason=NULL,updated_at=NOW()"
+        );
+        $enrollmentUpsert->execute([
+            ':student_id' => $classroomStudentId,
+            ':doctor_profile_id' => $doctorProfileId,
+        ]);
         
         successResponse([
             'user_id' => $existing['id'],
@@ -152,14 +176,25 @@ $userId = (int)$db->lastInsertId();
 
 // Insert into classroom_students table
 $stmtStudent = $db->prepare('
-    INSERT INTO classroom_students (user_id, student_id, full_name, email, status) 
-    VALUES (:user_id, :student_id, :full_name, :email, "pending")
+    INSERT INTO classroom_students (user_id, student_id, requested_doctor_profile_id, full_name, email, status) 
+    VALUES (:user_id, :student_id, :doctor_profile_id, :full_name, :email, "pending")
 ');
 $stmtStudent->execute([
     ':user_id' => $userId,
     ':student_id' => $studentId,
+    ':doctor_profile_id' => $doctorProfileId,
     ':full_name' => $name,
     ':email' => $email,
+]);
+$classroomStudentId = (int) $db->lastInsertId();
+$enrollmentStmt = $db->prepare(
+    "INSERT INTO classroom_enrollment_requests "
+    . "(student_id,doctor_profile_id,status,is_active,requested_at) "
+    . "VALUES (:student_id,:doctor_profile_id,'pending',1,NOW())"
+);
+$enrollmentStmt->execute([
+    ':student_id' => $classroomStudentId,
+    ':doctor_profile_id' => $doctorProfileId,
 ]);
 
 // Log audit

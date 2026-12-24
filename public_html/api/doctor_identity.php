@@ -147,15 +147,41 @@ function requireDoctorAction(PDO $db, array $actor, mixed $requestedDoctor): arr
     }
 
     $actorUserId = (int) ($actor['id'] ?? 0);
-    $linkedProfile = resolveDoctorProfileForUser($db, $actorUserId);
-    $actorIsSystemAdmin = (string) ($actor['role'] ?? '') === 'admin';
-    if (!$actorIsSystemAdmin
-        && $linkedProfile
-        && (int) $linkedProfile['id'] !== (int) $profile['id']) {
-        errorResponse('You are not authorized to act for another doctor.', 403);
+    $actorSessionType = (string) ($actor['session_type'] ?? '');
+    $actorRole = (string) ($actor['role'] ?? '');
+    $actorIsSystemAdmin = $actorSessionType === 'admin_content'
+        || in_array($actorRole, ['admin', 'super_admin'], true);
+    if ($actorIsSystemAdmin) {
+        return $profile;
     }
 
-    return $profile;
+    if ($actorSessionType === 'user' && in_array($actorRole, doctorRoles(), true)) {
+        $accountStmt = $db->prepare(
+            'SELECT id, role, is_active, email_verified_at, registration_status, approval_status '
+            . 'FROM users WHERE id=:id LIMIT 1'
+        );
+        $accountStmt->execute([':id' => $actorUserId]);
+        $account = $accountStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$account
+            || (int) ($account['is_active'] ?? 0) !== 1
+            || !in_array((string) ($account['role'] ?? ''), doctorRoles(), true)
+            || empty($account['email_verified_at'])
+            || in_array((string) ($account['registration_status'] ?? 'approved'), ['pending', 'rejected', 'deactivated'], true)
+            || in_array((string) ($account['approval_status'] ?? 'approved'), ['pending', 'rejected', 'suspended', 'deactivated'], true)) {
+            errorResponse('This Doctor account is inactive, unverified, or not authorized.', 403);
+        }
+        $linkedProfile = resolveDoctorProfileForUser($db, $actorUserId);
+        if (!$linkedProfile || (int) $linkedProfile['id'] !== (int) $profile['id']) {
+            errorResponse('You are not authorized to act for another doctor.', 403);
+        }
+        return $profile;
+    }
+
+    if ($actorSessionType === 'user' && $actorRole !== 'patient') {
+        return $profile;
+    }
+
+    errorResponse('This action requires authorized Doctor, staff, or administrative access.', 403);
 }
 
 function canonicalDoctorFields(PDO $db, mixed $legacyUserId, mixed $canonicalProfileId = null): array

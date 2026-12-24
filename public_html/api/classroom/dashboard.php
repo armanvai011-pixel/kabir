@@ -17,6 +17,33 @@ try {
     if (!$student || $student['status'] !== 'approved') {
         errorResponse('An approved student profile is required.', 403);
     }
+    $studentRowStmt = $db->prepare(
+        'SELECT cs.requested_doctor_profile_id,u.registration_status,u.approval_status,u.is_active '
+        . 'FROM classroom_students cs JOIN users u ON u.id=cs.user_id '
+        . 'WHERE cs.id=:student_id LIMIT 1'
+    );
+    $studentRowStmt->execute([':student_id'=>(int)$student['id']]);
+    $studentRow=$studentRowStmt->fetch(PDO::FETCH_ASSOC);
+    $profileId=(int)($studentRow['requested_doctor_profile_id']??0);
+    if (!$studentRow
+        || (int)$studentRow['is_active']!==1
+        || $studentRow['registration_status']!== 'approved'
+        || $studentRow['approval_status']!== 'approved'
+        || $profileId<1) {
+        errorResponse('Your student account is not fully approved.', 403);
+    }
+    $enrollmentStmt=$db->prepare(
+        "SELECT 1 FROM classroom_enrollment_requests "
+        . "WHERE student_id=:student_id AND doctor_profile_id=:doctor_profile_id "
+        . "AND status='approved' AND is_active=1 LIMIT 1"
+    );
+    $enrollmentStmt->execute([
+        ':student_id'=>(int)$student['id'],
+        ':doctor_profile_id'=>$profileId,
+    ]);
+    if(!$enrollmentStmt->fetchColumn()) {
+        errorResponse('Your classroom enrollment is pending or not approved.', 403);
+    }
     $studentId = (int) $student['id'];
 
     $coursesStmt = $db->prepare(

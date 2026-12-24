@@ -97,6 +97,9 @@ try {
 
     http_response_code(201);
     successResponse($result, 'Booking request received. Staff will contact you to confirm.');
+} catch (InvalidArgumentException $e) {
+    if (isset($db) && $db->inTransaction()) $db->rollBack();
+    errorResponse($e->getMessage(), 422);
 } catch (Throwable $e) {
     if (isset($db) && $db->inTransaction()) $db->rollBack();
     error_log('Public appointment request failed: ' . $e->getMessage());

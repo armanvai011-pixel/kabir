@@ -93,6 +93,7 @@ export default function DoctorProfileManagementPage() {
           <div><Label>Workplace</Label><Input value={draft.workplace || ""} onChange={(e) => setDraft({...draft,workplace:e.target.value})} /></div>
           <div><Label>Years of experience</Label><Input type="number" min={0} value={draft.years_experience || 0} onChange={(e) => setDraft({...draft,years_experience:Number(e.target.value)})} /></div>
           <div><Label>Public contact</Label><Input value={draft.public_contact || ""} onChange={(e) => setDraft({...draft,public_contact:e.target.value})} /></div>
+          {canManageLinks && <div><Label>Private login account email</Label><Input type="email" value={draft.account_email || ""} onChange={(e) => setDraft({...draft,account_email:e.target.value})} placeholder="doctor@example.com" /></div>}
           {draft.doctor_id && <div><Label>Permanent doctor ID</Label><Input value={String(draft.doctor_id)} readOnly /></div>}
           <div><Label>Profile level</Label><select className="h-10 w-full rounded-md border px-3" value={draft.presentation_level} onChange={(e) => setDraft({...draft,presentation_level:e.target.value as DoctorProfile["presentation_level"]})}><option value="basic">Basic</option><option value="complete">Complete</option><option value="featured">Featured</option></select></div>
           <div><Label>Display order</Label><Input type="number" value={draft.display_order || 0} onChange={(e) => setDraft({...draft,display_order:Number(e.target.value)})} /></div>
@@ -132,7 +133,7 @@ export default function DoctorProfileManagementPage() {
         </CardContent>
       </Card>
       {canManageLinks && <Card>
-        <CardHeader><CardTitle>Gmail link requests</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Doctor account link requests</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           {linkRequests.length === 0 && <p className="text-sm text-muted-foreground">No pending link requests.</p>}
           {linkRequests.map((request) => {
@@ -190,7 +191,7 @@ export default function DoctorProfileManagementPage() {
                 {canManageLinks && <p className="mt-1 text-xs">
                   <span className="font-medium">Link:</span>{" "}
                   {profile.link_status === "linked"
-                    ? `${profile.linked_account_name || "Approved account"} · ${profile.linked_email || "Gmail hidden"}`
+                    ? `${profile.linked_account_name || "Approved account"} · ${profile.linked_email || "Email hidden"}`
                     : "Unlinked"}
                 </p>}
                 {canManageLinks && profile.link_status === "linked" && profile.linked_account_active !== 1 && profile.linked_account_active !== true && (
