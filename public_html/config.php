@@ -27,6 +27,9 @@ $envVars = [
     'SUPER_ADMIN_USERNAME',
     'SUPER_ADMIN_PASSWORD',
     'SUPER_ADMIN_BOOTSTRAP_TOKEN',
+    'DEMO_MODE',
+    'DEMO_APP_URL',
+    'DEMO_CREDENTIAL_FILE',
 ];
 foreach ($envVars as $var) {
     $val = getenv($var);
@@ -96,6 +99,13 @@ if (!defined('APP_NAME')) define('APP_NAME', 'Dr. Arman Kabir Care');
 if (!defined('APP_VERSION')) define('APP_VERSION', '2.0.0');
 if (!defined('APP_URL')) define('APP_URL', cfg('APP_URL', 'https://drarmankabir.com'));
 if (!defined('API_URL')) define('API_URL', APP_URL . '/api');
+
+// Demo mode is opt-in and must point to a dedicated demo database.
+if (!defined('DEMO_MODE')) define('DEMO_MODE', strtolower((string) cfg('DEMO_MODE', 'false')) === 'true');
+if (!defined('DEMO_APP_URL')) define('DEMO_APP_URL', cfg('DEMO_APP_URL', APP_URL));
+if (!defined('DEMO_CREDENTIAL_FILE')) {
+    define('DEMO_CREDENTIAL_FILE', cfg('DEMO_CREDENTIAL_FILE', dirname(__DIR__) . '/DEMO_VERSION_LOGIN_CREDENTIALS.txt'));
+}
 
 // ─── Security Configuration ────────────────────────────────────────────────
 if (!defined('JWT_SECRET')) define('JWT_SECRET', cfg('JWT_SECRET', ''));

@@ -1,0 +1,4 @@
+/.env
+.env
+/DEMO_VERSION_LOGIN_CREDENTIALS.txt
+*.log
