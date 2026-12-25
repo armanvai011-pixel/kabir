@@ -888,7 +888,10 @@ CREATE TABLE IF NOT EXISTS testimonials (
   status VARCHAR(32) NOT NULL DEFAULT 'draft',
   consent_status VARCHAR(32) NOT NULL DEFAULT 'not_requested',
   consent_at DATETIME NULL,
+  consent_withdrawn_at DATETIME NULL,
   consent_method VARCHAR(100) NULL,
+  submission_source VARCHAR(32) NOT NULL DEFAULT 'admin',
+  submitter_user_id BIGINT UNSIGNED NULL,
   internal_notes TEXT NULL,
   rejection_reason TEXT NULL,
   approved_by BIGINT UNSIGNED NULL,
@@ -906,6 +909,7 @@ CREATE TABLE IF NOT EXISTS testimonials (
   UNIQUE KEY ux_testimonials_legacy_id (legacy_id),
   KEY ix_testimonials_public (status, is_published, consent_status, deleted_at, archived_at),
   KEY ix_testimonials_status (status, created_at),
+  KEY ix_testimonials_submission_source (submission_source, created_at),
   CONSTRAINT chk_testimonials_rating CHECK (rating BETWEEN 1 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

@@ -37,32 +37,50 @@ try {
     $approvedBy = $old['approved_by'] ?? null;
     $approvedAt = $old['approved_at'] ?? null;
 
-    if ($action === 'submit_review') $status = 'pending';
-    if ($action === 'approve') {
+    if ($action === 'submit_review') {
+        if (!in_array($status, ['draft', 'rejected'], true)) errorResponse('Only draft or rejected testimonials can be submitted for review.', 409);
         $status = 'pending';
+        $isPublished = 0;
+        $archivedAt = null;
+        $rejectionReason = null;
+    }
+    if ($action === 'approve') {
+        if ($status !== 'pending') errorResponse('Only pending testimonials can be approved.', 409);
         if ($old['consent_status'] !== 'granted') errorResponse('Consent must be granted before approval.', 409);
+        $status = 'approved';
+        $isPublished = 0;
+        $publishedAt = null;
+        $publishedBy = null;
         $approvedBy = (int) $admin['id'];
         $approvedAt = date('Y-m-d H:i:s');
     }
     if ($action === 'publish') {
+        if ($status !== 'approved') errorResponse('Only approved testimonials can be published.', 409);
         if ($old['consent_status'] !== 'granted') errorResponse('Consent must be granted before publication.', 409);
-        $status = 'published';
         $isPublished = 1;
         $publishedAt = date('Y-m-d H:i:s');
         $publishedBy = (int) $admin['id'];
     }
     if ($action === 'reject') {
+        if (!in_array($status, ['pending', 'approved'], true)) errorResponse('Only pending or approved testimonials can be rejected.', 409);
         $status = 'rejected';
         $isPublished = 0;
+        $publishedAt = null;
+        $publishedBy = null;
+        $approvedBy = null;
+        $approvedAt = null;
         $rejectionReason = testimonialText((string) ($input['reason'] ?? ''), 2000);
         if ($rejectionReason === '') errorResponse('A rejection reason is required.', 422);
     }
     if ($action === 'unpublish') {
-        $status = 'draft';
+        if ($status !== 'approved' && $isPublished !== 1) errorResponse('Only published testimonials can be unpublished.', 409);
+        $status = 'approved';
         $isPublished = 0;
         $publishedAt = null;
+        $publishedBy = null;
     }
     if ($action === 'archive') {
+        if ($old['deleted_at'] !== null) errorResponse('Deleted testimonials cannot be archived.', 409);
         $status = 'archived';
         $isPublished = 0;
         $archivedAt = date('Y-m-d H:i:s');
@@ -74,10 +92,10 @@ try {
         $stmt->execute([':status' => $status, ':user_id' => (int) $admin['id'], ':id' => $id]);
     } elseif ($action === 'withdraw_consent') {
         $stmt = $db->prepare(
-            'UPDATE testimonials SET consent_status=\'withdrawn\', is_published=0, status=CASE WHEN status=\'published\' THEN \'draft\' ELSE status END, updated_by=:user_id WHERE id=:id'
+            'UPDATE testimonials SET consent_status=\'withdrawn\', consent_withdrawn_at=COALESCE(consent_withdrawn_at,NOW()), is_published=0, updated_by=:user_id WHERE id=:id'
         );
         $stmt->execute([':user_id' => (int) $admin['id'], ':id' => $id]);
-        $status = $old['status'] === 'published' ? 'draft' : $old['status'];
+        $status = $old['status'];
     } else {
         $stmt = $db->prepare(
             'UPDATE testimonials SET status=:status,is_published=:is_published,archived_at=:archived_at,
@@ -93,12 +111,23 @@ try {
             ':user_id' => (int) $admin['id'], ':id' => $id,
         ]);
     }
+    $historyReason = match ($action) {
+        'approve' => 'Approved by administrator',
+        'publish' => 'Published after approval and consent',
+        'unpublish' => 'Unpublished by administrator',
+        'reject' => $rejectionReason,
+        'withdraw_consent' => 'Publication consent withdrawn',
+        'archive' => 'Archived by administrator',
+        'trash' => 'Moved to trash',
+        'submit_review' => 'Submitted for review',
+        default => trim((string) ($input['reason'] ?? '')),
+    };
     $db->prepare(
         "INSERT INTO testimonial_status_history (testimonial_id, old_status, new_status, reason, changed_by)
          VALUES (:id,:old_status,:new_status,:reason,:user_id)"
     )->execute([
         ':id' => $id, ':old_status' => $old['status'], ':new_status' => $status,
-        ':reason' => trim((string) ($input['reason'] ?? '')), ':user_id' => (int) $admin['id'],
+        ':reason' => $historyReason, ':user_id' => (int) $admin['id'],
     ]);
     testimonialAudit($db, $id, $admin, 'testimonial_' . $action, ['status' => $old['status']], ['status' => $status]);
     $db->commit();

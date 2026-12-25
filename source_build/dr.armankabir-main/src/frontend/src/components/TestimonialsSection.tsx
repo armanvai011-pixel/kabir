@@ -18,11 +18,12 @@ import {
   Trash2,
 } from "lucide-react";
 import { motion } from "motion/react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSiteConfig } from "../hooks/useSiteConfig";
 import type { Testimonial } from "../services/landing";
 import { testimonialService, type AdminTestimonial } from "../services/testimonials";
+import { useLanguage } from "../i18n/LanguageProvider";
 
 function StarRating({
   value,
@@ -76,6 +77,7 @@ export default function TestimonialsSection({
 }: {
   isAdmin: boolean;
 }) {
+  const { language } = useLanguage();
   const {
     config,
     updateTestimonials,
@@ -96,25 +98,47 @@ export default function TestimonialsSection({
   const [statusTab, setStatusTab] = useState("");
   const [search, setSearch] = useState("");
   const [testimonialSaving, setTestimonialSaving] = useState(false);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const loadRequestRef = useRef(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const loadTestimonials = useCallback(async () => {
+    const requestId = ++loadRequestRef.current;
     setDatabaseLoading(true);
     setDatabaseError("");
     try {
       if (isAdmin) {
-        const result = await testimonialService.adminList(1, statusTab, search);
+        const result = await testimonialService.adminList(page, statusTab, debouncedSearch);
+        if (requestId !== loadRequestRef.current) return;
         setDatabaseTestimonials(result.items);
-        setSummary(await testimonialService.summary());
+        setTotal(result.total);
+        try {
+          const summaryResult = await testimonialService.summary();
+          if (requestId === loadRequestRef.current) setSummary(summaryResult);
+        } catch {
+          // Summary is auxiliary; the list remains usable if it fails.
+        }
       } else {
         const publicTestimonials = await testimonialService.publicList();
+        if (requestId !== loadRequestRef.current) return;
         setDatabaseTestimonials(publicTestimonials as AdminTestimonial[]);
       }
     } catch (loadError) {
+      if (requestId !== loadRequestRef.current) return;
       setDatabaseError(loadError instanceof Error ? loadError.message : "Could not load testimonials.");
     } finally {
-      setDatabaseLoading(false);
+      if (requestId === loadRequestRef.current) setDatabaseLoading(false);
     }
-  }, [isAdmin, statusTab, search]);
+  }, [isAdmin, statusTab, debouncedSearch, page]);
 
   useEffect(() => {
     void loadTestimonials();
@@ -326,9 +350,11 @@ export default function TestimonialsSection({
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
-                  <h2 className="font-display text-2xl font-bold text-foreground">
-                    {heading}
-                  </h2>
+                  {(isAdmin || language === "en") && (
+                    <h2 className="font-display text-2xl font-bold text-foreground">
+                      {heading}
+                    </h2>
+                  )}
                   {isAdmin && (
                     <button
                       type="button"
@@ -357,8 +383,18 @@ export default function TestimonialsSection({
                 Add Testimonial
               </Button>
             )}
+            {!isAdmin && (
+              <Button
+                size="sm"
+                onClick={() => { window.location.href = "/reviews"; }}
+                className="gap-1.5"
+                data-ocid="testimonials.write_review_button"
+              >
+                {language === "bn" ? "রিভিউ লিখুন" : "Write a Review"}
+              </Button>
+            )}
           </div>
-          {config.testimonialsSection.headingBn && !editHeading && (
+          {language === "bn" && config.testimonialsSection.headingBn && !editHeading && (
             <p className="mt-1 text-lg text-foreground" lang="bn" style={{ fontFamily: "'Noto Sans Bengali', Arial, sans-serif" }}>
               {config.testimonialsSection.headingBn}
             </p>
@@ -375,6 +411,7 @@ export default function TestimonialsSection({
                 ["All", "total", ""],
                 ["Pending", "pending", "pending"],
                 ["Published", "published", "published"],
+                ["Approved", "approved", "approved"],
                 ["Draft", "draft", "draft"],
                 ["Rejected", "rejected", "rejected"],
                 ["Archived", "archived", "archived"],
@@ -418,10 +455,10 @@ export default function TestimonialsSection({
                 <Card className="h-full border border-amber-100 shadow-sm hover:shadow-md transition-shadow">
                   <CardContent className="p-5 flex flex-col h-full">
                     <StarRating value={t.rating} />
-                    <blockquote className="mt-3 text-sm text-foreground/80 leading-relaxed flex-1 italic">
+                    <blockquote className={`mt-3 text-sm text-foreground/80 leading-relaxed flex-1 italic ${isAdmin || language === "en" ? "" : "hidden"}`}>
                       &ldquo;{t.quote}&rdquo;
                     </blockquote>
-                    {t.quoteBn && (
+                    {t.quoteBn && (isAdmin || language === "bn") && (
                       <blockquote className="mt-2 text-sm text-foreground/80 leading-relaxed" lang="bn" style={{ fontFamily: "'Noto Sans Bengali', Arial, sans-serif" }}>
                         {t.quoteBn}
                       </blockquote>
@@ -429,9 +466,9 @@ export default function TestimonialsSection({
                     <div className="mt-4 flex items-center justify-between">
                       <div>
                         <p className="text-sm font-semibold text-foreground">
-                          {t.patientName}
+                          {isAdmin || language === "en" ? t.patientName : (t.patientNameBn || t.patientName)}
                         </p>
-                        {t.patientNameBn && <p className="text-sm text-muted-foreground" lang="bn">{t.patientNameBn}</p>}
+                        {t.patientNameBn && (isAdmin || language === "bn") && <p className="text-sm text-muted-foreground" lang="bn">{t.patientNameBn}</p>}
                         {t.date && (
                           <p className="text-xs text-muted-foreground">
                             {new Date(t.date).toLocaleDateString("en-BD", {
@@ -452,13 +489,13 @@ export default function TestimonialsSection({
                               <button type="button" onClick={() => { const reason = window.prompt("Rejection reason"); if (reason) void testimonialService.status(Number(t.id), "reject", reason).then(loadTestimonials).catch((e) => toast.error(e instanceof Error ? e.message : "Could not reject.")); }} className="px-2 py-1 rounded text-xs border" aria-label="Reject testimonial">Reject</button>
                             </>
                           )}
-                          {t.status !== "published" && (
+                          {t.status === "approved" && !t.isPublished && (
                             <button type="button" onClick={() => void testimonialService.status(Number(t.id), "publish").then(loadTestimonials).catch((e) => toast.error(e instanceof Error ? e.message : "Could not publish."))} className="px-2 py-1 rounded text-xs border" aria-label="Publish testimonial">Publish</button>
                           )}
-                          {t.status === "published" && (
+                          {t.status === "approved" && t.isPublished && (
                             <button type="button" onClick={() => void testimonialService.status(Number(t.id), "unpublish").then(loadTestimonials).catch((e) => toast.error(e instanceof Error ? e.message : "Could not unpublish."))} className="px-2 py-1 rounded text-xs border" aria-label="Unpublish testimonial">Unpublish</button>
                           )}
-                          {t.status === "published" && (
+                          {t.status === "approved" && t.isPublished && (
                             <button type="button" onClick={() => void testimonialService.status(Number(t.id), "archive").then(loadTestimonials).catch((e) => toast.error(e instanceof Error ? e.message : "Could not archive."))} className="px-2 py-1 rounded text-xs border" aria-label="Archive testimonial">Archive</button>
                           )}
                           {t.status === "trashed" && (
@@ -467,24 +504,28 @@ export default function TestimonialsSection({
                               <button type="button" onClick={() => { if (window.confirm("Permanently delete this testimonial? This cannot be undone.")) void testimonialService.permanentDelete(Number(t.id)).then(loadTestimonials).catch((e) => toast.error(e instanceof Error ? e.message : "Could not permanently delete.")); }} className="px-2 py-1 rounded text-xs border border-destructive text-destructive" aria-label="Permanently delete testimonial">Delete permanently</button>
                             </>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => openEdit(t)}
-                            className="p-1.5 rounded hover:bg-muted transition-colors"
-                            aria-label="Edit"
-                            data-ocid={`testimonials.edit_button.${idx + 1}`}
-                          >
-                            <Edit className="w-3.5 h-3.5 text-primary" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(t.id)}
-                            className="p-1.5 rounded hover:bg-destructive/10 transition-colors"
-                            aria-label="Delete"
-                            data-ocid={`testimonials.delete_button.${idx + 1}`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                          </button>
+                          {t.status !== "trashed" && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openEdit(t)}
+                                className="p-1.5 rounded hover:bg-muted transition-colors"
+                                aria-label="Edit"
+                                data-ocid={`testimonials.edit_button.${idx + 1}`}
+                              >
+                                <Edit className="w-3.5 h-3.5 text-primary" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(t.id)}
+                                className="p-1.5 rounded hover:bg-destructive/10 transition-colors"
+                                aria-label="Delete"
+                                data-ocid={`testimonials.delete_button.${idx + 1}`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5 text-destructive" />
+                              </button>
+                            </>
+                          )}
                         </div>
                       )}
                     </div>
@@ -492,6 +533,19 @@ export default function TestimonialsSection({
                 </Card>
               </motion.div>
             ))}
+          </div>
+        )}
+        {isAdmin && total > 24 && (
+          <div className="mt-5 flex items-center justify-between">
+            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>
+              Previous
+            </Button>
+            <span className="text-sm text-muted-foreground">
+              Page {page} of {Math.ceil(total / 24)}
+            </span>
+            <Button size="sm" variant="outline" disabled={page >= Math.ceil(total / 24)} onClick={() => setPage((current) => current + 1)}>
+              Next
+            </Button>
           </div>
         )}
       </div>

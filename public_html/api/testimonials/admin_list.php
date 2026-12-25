@@ -18,11 +18,13 @@ $sort = getParam('sort', 'newest');
 
 $where = ['deleted_at IS NULL'];
 $params = [];
-if (in_array($status, ['draft','pending','published','rejected','archived','trashed'], true)) {
+if (in_array($status, ['draft','pending','approved','published','rejected','archived','trashed'], true)) {
     if ($status === 'archived') $where[] = 'archived_at IS NOT NULL';
     elseif ($status === 'trashed') $where = ['deleted_at IS NOT NULL'];
+    elseif ($status === 'published') $where[] = 'status = \'approved\' AND is_published = 1';
+    elseif ($status === 'approved') $where[] = 'status = \'approved\'';
     else $where[] = 'status = :status';
-    if ($status !== 'archived' && $status !== 'trashed') $params[':status'] = $status;
+    if (in_array($status, ['draft','pending','rejected'], true)) $params[':status'] = $status;
 }
 if ($status === 'trashed') $where = ['deleted_at IS NOT NULL'];
 if ($search !== '') {

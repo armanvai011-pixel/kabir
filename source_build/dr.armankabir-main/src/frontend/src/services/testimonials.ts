@@ -2,11 +2,12 @@ import { get, post } from "../lib/apiClient";
 import type { Testimonial } from "./landing";
 
 export interface AdminTestimonial extends Testimonial {
-  status: "draft" | "pending" | "published" | "rejected" | "archived" | "trashed";
+  status: "draft" | "pending" | "approved" | "published" | "rejected" | "archived" | "trashed";
   consentStatus: "not_requested" | "pending" | "granted" | "withdrawn";
   patientName: string;
   createdAt?: string;
   updatedAt?: string;
+  isPublished?: boolean;
 }
 
 export const testimonialService = {
@@ -30,6 +31,7 @@ export const testimonialService = {
         date: item.testimonial_date ? String(item.testimonial_date) : undefined,
         status: String(item.status || "draft") as AdminTestimonial["status"],
         consentStatus: String(item.consent_status || "not_requested") as AdminTestimonial["consentStatus"],
+        isPublished: Number(item.is_published || 0) === 1,
         createdAt: item.created_at ? String(item.created_at) : undefined,
         updatedAt: item.updated_at ? String(item.updated_at) : undefined,
       })),
@@ -42,6 +44,9 @@ export const testimonialService = {
   },
   async create(data: Record<string, unknown>): Promise<{ id: number }> {
     return post<{ id: number }>("/testimonials/create.php", data);
+  },
+  async publicSubmit(data: Record<string, unknown>): Promise<{ id: number; status: string }> {
+    return post<{ id: number; status: string }>("/testimonials/public-submit.php", data);
   },
   async update(data: Record<string, unknown>): Promise<{ id: number; status: string }> {
     return post<{ id: number; status: string }>("/testimonials/update.php", data);

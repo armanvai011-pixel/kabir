@@ -16,6 +16,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/hooks/useSiteConfig", () => ({ useSiteConfig: mocks.useSiteConfig }));
 vi.mock("@/services/testimonials", () => ({ testimonialService: mocks.testimonialService }));
+vi.mock("@/i18n/LanguageProvider", () => ({
+  useLanguage: () => ({ language: "en", setLanguage: vi.fn() }),
+}));
 vi.mock("motion/react", () => {
   const MotionWrapper = ({ children }: { children: ReactNode }) => <>{children}</>;
   return { motion: { div: MotionWrapper } };
@@ -68,5 +71,10 @@ describe("TestimonialsSection", () => {
     render(<TestimonialsSection isAdmin />);
     expect(await screen.findByText(/Excellent care/)).toBeTruthy();
     expect(screen.getByLabelText("Search testimonials")).toBeTruthy();
+  });
+
+  it("shows the public Write a Review call to action", async () => {
+    render(<TestimonialsSection isAdmin={false} />);
+    expect(await screen.findByRole("button", { name: "Write a Review" })).toBeTruthy();
   });
 });

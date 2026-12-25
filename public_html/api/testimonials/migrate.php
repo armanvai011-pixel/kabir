@@ -25,7 +25,10 @@ $db->exec(
         status VARCHAR(32) NOT NULL DEFAULT 'draft',
         consent_status VARCHAR(32) NOT NULL DEFAULT 'not_requested',
         consent_at DATETIME NULL,
+        consent_withdrawn_at DATETIME NULL,
         consent_method VARCHAR(100) NULL,
+        submission_source VARCHAR(32) NOT NULL DEFAULT 'admin',
+        submitter_user_id BIGINT UNSIGNED NULL,
         internal_notes TEXT NULL,
         rejection_reason TEXT NULL,
         approved_by BIGINT UNSIGNED NULL,
@@ -59,6 +62,29 @@ $db->exec(
         PRIMARY KEY (id),
         KEY ix_testimonial_status_history (testimonial_id, created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+);
+
+$columns = $db->query("SHOW COLUMNS FROM testimonials")->fetchAll(PDO::FETCH_COLUMN);
+if (!in_array('consent_withdrawn_at', $columns, true)) {
+    $db->exec("ALTER TABLE testimonials ADD COLUMN consent_withdrawn_at DATETIME NULL AFTER consent_at");
+}
+if (!in_array('submission_source', $columns, true)) {
+    $db->exec("ALTER TABLE testimonials ADD COLUMN submission_source VARCHAR(32) NOT NULL DEFAULT 'admin' AFTER consent_method");
+}
+if (!in_array('submitter_user_id', $columns, true)) {
+    $db->exec("ALTER TABLE testimonials ADD COLUMN submitter_user_id BIGINT UNSIGNED NULL AFTER created_by");
+}
+
+// Normalize legacy published state without granting missing consent or publishing.
+$db->exec(
+    "UPDATE testimonials
+     SET status='approved', is_published=0
+     WHERE status='published' AND consent_status <> 'granted'"
+);
+$db->exec(
+    "UPDATE testimonials
+     SET status='approved'
+     WHERE status='published'"
 );
 
 $configStmt = $db->prepare(

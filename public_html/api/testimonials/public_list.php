@@ -12,14 +12,14 @@ try {
     $db = Database::getInstance();
     $count = $db->query(
         "SELECT COUNT(*) FROM testimonials
-         WHERE status='published' AND is_published=1 AND consent_status='granted'
+         WHERE status='approved' AND is_published=1 AND consent_status='granted'
            AND deleted_at IS NULL AND archived_at IS NULL"
     )->fetchColumn();
     $stmt = $db->prepare(
         "SELECT id, display_name, display_name_bn, is_anonymous,
                 testimonial_text, testimonial_text_bn, rating, testimonial_date
          FROM testimonials
-         WHERE status='published' AND is_published=1 AND consent_status='granted'
+         WHERE status='approved' AND is_published=1 AND consent_status='granted'
            AND deleted_at IS NULL AND archived_at IS NULL
          ORDER BY testimonial_date DESC, id DESC
          LIMIT :limit OFFSET :offset"
@@ -31,7 +31,7 @@ try {
         return [
             'id' => (string) $row['id'],
             'patientName' => (int) $row['is_anonymous'] === 1 ? 'Verified Patient' : ($row['display_name'] ?: 'Verified Patient'),
-            'patientNameBn' => (int) $row['is_anonymous'] === 1 ? '' : ($row['display_name_bn'] ?: ''),
+            'patientNameBn' => (int) $row['is_anonymous'] === 1 ? 'বেনামী' : ($row['display_name_bn'] ?: ''),
             'quote' => (string) $row['testimonial_text'],
             'quoteBn' => (string) ($row['testimonial_text_bn'] ?? ''),
             'rating' => (int) $row['rating'],
